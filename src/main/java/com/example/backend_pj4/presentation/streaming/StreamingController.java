@@ -104,12 +104,6 @@ public class StreamingController {
         }
     }
 
-    /**
-     * Đổi URL tương đối trong playlist thành route proxy có kèm token.
-     *
-     * <p>Ở lại presentation: đây là ghép đường dẫn HTTP của chính controller này, không phải
-     * luật nghiệp vụ.
-     */
     private String rewritePlaylistUrls(String content, String contentId, String token, String segmentPrefix) {
         StringBuilder result = new StringBuilder();
         for (String line : content.split("\n")) {

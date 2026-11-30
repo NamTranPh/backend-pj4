@@ -17,11 +17,17 @@ public interface MovieRepository {
     List<Movie> findByIds(Collection<String> ids);
     Optional<Movie> findBySlug(String slug);
     boolean existsBySlug(String slug);
-    /** Lấy cả phim đã soft-delete, dùng cho luồng khôi phục - Admin */
+    /** Lấy cả phim đã soft-delete - Admin */
     Optional<Movie> findByIdIncludingDeleted(String id);
     void softDeleteEpisodesByMovieId(String movieId);
     void restoreEpisodesByMovieId(String movieId);
     List<Movie> findRelatedMovies(String currentMovieId, List<String> genreIds, int limit);
+    /** Phim mới nhất, dùng cho trang chủ. */
+    List<Movie> findNewestPublic(int limit);
+    /** Phim thịnh hành theo điểm rating * ln(viewCount + 1). */
+    List<Movie> findTrendingPublic(int limit);
+    /** Phim điểm đánh giá cao nhất. */
+    List<Movie> findTopRatedPublic(int limit);
     void deleteById(String id);
     List<Movie> findStuckProcessingMovies(LocalDateTime threshold);
 }

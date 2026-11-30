@@ -14,6 +14,8 @@ import java.util.List;
 
 import com.example.backend_pj4.application.dto.movie.MovieDetailResult;
 import com.example.backend_pj4.application.dto.movie.MovieResult;
+import com.example.backend_pj4.application.dto.movie.FeaturedMoviesResult;
+import com.example.backend_pj4.application.port.in.movie.GetFeaturedMoviesQuery;
 import com.example.backend_pj4.application.port.in.movie.GetMovieByIdUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetRelatedMoviesQuery;
 import com.example.backend_pj4.application.port.in.movie.ListMoviesQuery;
@@ -35,13 +37,16 @@ public class PublicMovieController {
     private final ListMoviesQuery listMoviesQuery;
     private final GetMovieByIdUseCase getMovieByIdUseCase;
     private final GetRelatedMoviesQuery getRelatedMoviesQuery;
+    private final GetFeaturedMoviesQuery getFeaturedMoviesQuery;
 
     public PublicMovieController(ListMoviesQuery listMoviesQuery,
                                  GetMovieByIdUseCase getMovieByIdUseCase,
-                                 GetRelatedMoviesQuery getRelatedMoviesQuery) {
+                                 GetRelatedMoviesQuery getRelatedMoviesQuery,
+                                 GetFeaturedMoviesQuery getFeaturedMoviesQuery) {
         this.listMoviesQuery = listMoviesQuery;
         this.getMovieByIdUseCase = getMovieByIdUseCase;
         this.getRelatedMoviesQuery = getRelatedMoviesQuery;
+        this.getFeaturedMoviesQuery = getFeaturedMoviesQuery;
     }
 
     @Operation(summary = "Lấy danh sách phim có lọc và phân trang. Quyền truy cập: Public (Công khai).")
@@ -51,6 +56,16 @@ public class PublicMovieController {
                 new MovieFilter(query.search(), query.getType(), null, query.getGenreId(), query.getYear(), query.getCountry(),
                         query.getAgeRating(), query.getQuality(), query.getAudioTrack(), true),
                 PageableFactory.create(query, ListMoviesQuery.SORTABLE, ListMoviesQuery.DEFAULT_SORT));
+    }
+
+    @Operation(summary = "Lấy 3 khối phim nổi bật cho trang chủ: mới nhất, thịnh hành, điểm cao. Quyền truy cập: Public (Công khai).")
+    @GetMapping("/featured")
+    public FeaturedMoviesResult featured(
+            @RequestParam(defaultValue = "10") int heroLimit,
+            @RequestParam(defaultValue = "10") int trendingLimit,
+            @RequestParam(defaultValue = "10") int topRatedLimit
+    ) {
+        return getFeaturedMoviesQuery.execute(heroLimit, trendingLimit, topRatedLimit);
     }
 
     @Operation(summary = "Lấy thông tin chi tiết phim theo đường dẫn Slug. Quyền truy cập: Public (Công khai).")

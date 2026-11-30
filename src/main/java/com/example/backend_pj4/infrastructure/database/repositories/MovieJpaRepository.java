@@ -13,71 +13,105 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.backend_pj4.common.constants.enums.VideoStatus;
+import com.example.backend_pj4.common.constants.enums.VideoVisibility;
 import com.example.backend_pj4.infrastructure.database.entities.MovieJpaEntity;
 
 /**
  * Lọc và phân trang đến từ {@link JpaSpecificationExecutor} kết hợp
- * {@code MovieSpecification.buildFilter(...)}, nên ở đây không khai báo method tìm kiếm nào.
+ * {@code MovieSpecification.buildFilter(...)}, nên ở đây không khai báo method
+ * tìm kiếm nào.
  */
 public interface MovieJpaRepository
-        extends JpaRepository<MovieJpaEntity, String>, JpaSpecificationExecutor<MovieJpaEntity> {
+                extends JpaRepository<MovieJpaEntity, String>, JpaSpecificationExecutor<MovieJpaEntity> {
 
-    Optional<MovieJpaEntity> findBySlug(String slug);
+        Optional<MovieJpaEntity> findBySlug(String slug);
 
-    boolean existsBySlug(String slug);
+        boolean existsBySlug(String slug);
 
-    boolean existsByPosterUrl(String posterUrl);
+        boolean existsByPosterUrl(String posterUrl);
 
-    boolean existsByBackdropUrl(String backdropUrl);
+        boolean existsByBackdropUrl(String backdropUrl);
 
-    /** Bỏ qua bộ lọc soft-delete của Hibernate, dùng cho luồng khôi phục phim. */
-    @Query(value = "SELECT * FROM movie WHERE id = :id", nativeQuery = true)
-    Optional<MovieJpaEntity> findByIdIncludingDeleted(@Param("id") String id);
+        /** Bỏ qua bộ lọc soft-delete của Hibernate, dùng cho luồng khôi phục phim. */
+        @Query(value = "SELECT * FROM movie WHERE id = :id", nativeQuery = true)
+        Optional<MovieJpaEntity> findByIdIncludingDeleted(@Param("id") String id);
 
-    @Modifying
-    @Query(value = "UPDATE episode SET deleted_at = NOW() WHERE movie_id = :movieId AND deleted_at IS NULL",
-            nativeQuery = true)
-    void softDeleteEpisodesByMovieId(@Param("movieId") String movieId);
+        @Modifying
+        @Query(value = "UPDATE episode SET deleted_at = NOW() WHERE movie_id = :movieId AND deleted_at IS NULL", nativeQuery = true)
+        void softDeleteEpisodesByMovieId(@Param("movieId") String movieId);
 
-    @Modifying
-    @Query(value = "UPDATE episode SET deleted_at = NULL WHERE movie_id = :movieId AND deleted_at IS NOT NULL",
-            nativeQuery = true)
-    void restoreEpisodesByMovieId(@Param("movieId") String movieId);
+        @Modifying
+        @Query(value = "UPDATE episode SET deleted_at = NULL WHERE movie_id = :movieId AND deleted_at IS NOT NULL", nativeQuery = true)
+        void restoreEpisodesByMovieId(@Param("movieId") String movieId);
 
-    @Query("""
-        SELECT DISTINCT m FROM MovieJpaEntity m
-        JOIN m.genres g
-        WHERE m.id <> :movieId
-          AND m.status = com.example.backend_pj4.common.constants.enums.VideoStatus.READY
-          AND m.visibility = com.example.backend_pj4.common.constants.enums.VideoVisibility.PUBLIC
-          AND g.id IN :genreIds
-        ORDER BY m.rating DESC, m.releaseYear DESC
-    """)
-    List<MovieJpaEntity> findRelatedByGenres(
-            @Param("movieId") String movieId,
-            @Param("genreIds") Collection<String> genreIds,
-            Pageable pageable
-    );
+        @Query("""
+                            SELECT DISTINCT m FROM MovieJpaEntity m
+                            JOIN m.genres g
+                            WHERE m.id <> :movieId
+                              AND m.status = com.example.backend_pj4.common.constants.enums.VideoStatus.READY
+                              AND m.visibility = com.example.backend_pj4.common.constants.enums.VideoVisibility.PUBLIC
+                              AND g.id IN :genreIds
+                            ORDER BY m.rating DESC, m.releaseYear DESC
+                        """)
+        List<MovieJpaEntity> findRelatedByGenres(
+                        @Param("movieId") String movieId,
+                        @Param("genreIds") Collection<String> genreIds,
+                        Pageable pageable);
 
-    @Query("""
-        SELECT m FROM MovieJpaEntity m
-        WHERE m.id <> :movieId
-          AND m.status = com.example.backend_pj4.common.constants.enums.VideoStatus.READY
-          AND m.visibility = com.example.backend_pj4.common.constants.enums.VideoVisibility.PUBLIC
-        ORDER BY m.rating DESC, m.releaseYear DESC
-    """)
-    List<MovieJpaEntity> findTopPublicMovies(
-            @Param("movieId") String movieId,
-            Pageable pageable
-    );
+        @Query("""
+                            SELECT m FROM MovieJpaEntity m
+                            WHERE m.id <> :movieId
+                              AND m.status = com.example.backend_pj4.common.constants.enums.VideoStatus.READY
+                              AND m.visibility = com.example.backend_pj4.common.constants.enums.VideoVisibility.PUBLIC
+                            ORDER BY m.rating DESC, m.releaseYear DESC
+                        """)
+        List<MovieJpaEntity> findTopPublicMovies(
+                        @Param("movieId") String movieId,
+                        Pageable pageable);
 
-    @Query("""
-        SELECT m FROM MovieJpaEntity m
-        WHERE m.status = :status
-          AND (m.updatedAt < :threshold OR (m.updatedAt IS NULL AND m.createdAt < :threshold))
-    """)
-    List<MovieJpaEntity> findStuckProcessingMovies(
-            @Param("status") VideoStatus status,
-            @Param("threshold") LocalDateTime threshold
-    );
+        @Query("""
+                            SELECT m FROM MovieJpaEntity m
+                            WHERE m.status = :status
+                              AND m.visibility = :visibility
+                            ORDER BY m.createdAt DESC
+                        """)
+        List<MovieJpaEntity> findNewestPublic(
+                        @Param("status") VideoStatus status,
+                        @Param("visibility") VideoVisibility visibility,
+                        Pageable pageable);
+
+        @Query("""
+                            SELECT m FROM MovieJpaEntity m
+                            WHERE m.status = :status
+                              AND m.visibility = :visibility
+                            ORDER BY m.rating DESC, m.viewCount DESC
+                        """)
+        List<MovieJpaEntity> findTopRatedPublic(
+                        @Param("status") VideoStatus status,
+                        @Param("visibility") VideoVisibility visibility,
+                        Pageable pageable);
+
+        /**
+         * Xếp hạng thịnh hành = rating * ln(viewCount + 1).
+         * Dùng native query vì JPQL không sắp xếp ổn định theo một biểu thức toán học
+         * có hàm
+         */
+        @Query(value = """
+                            SELECT * FROM movie
+                            WHERE deleted_at IS NULL
+                              AND status = 'READY'
+                              AND visibility = 'PUBLIC'
+                            ORDER BY COALESCE(rating, 0) * LN(COALESCE(view_count, 0) + 1) DESC, created_at DESC
+                            LIMIT :limit
+                        """, nativeQuery = true)
+        List<MovieJpaEntity> findTrendingPublic(@Param("limit") int limit);
+
+        @Query("""
+                            SELECT m FROM MovieJpaEntity m
+                            WHERE m.status = :status
+                              AND (m.updatedAt < :threshold OR (m.updatedAt IS NULL AND m.createdAt < :threshold))
+                        """)
+        List<MovieJpaEntity> findStuckProcessingMovies(
+                        @Param("status") VideoStatus status,
+                        @Param("threshold") LocalDateTime threshold);
 }

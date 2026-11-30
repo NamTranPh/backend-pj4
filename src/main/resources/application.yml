@@ -125,6 +125,7 @@ app:
     # cu thanh mo coi ngay. TTL chi de nhung khoa mo coi do tu chet.
     comment-list-ttl: ${COMMENT_LIST_CACHE_TTL:60s}
     rating-summary-ttl: ${RATING_SUMMARY_CACHE_TTL:300s}
+    featured-movies-ttl: ${FEATURED_MOVIES_CACHE_TTL:60s}
     like-flush-interval-ms: ${LIKE_FLUSH_INTERVAL_MS:300000}
   playback:
     # Để rỗng chứ không đặt giá trị giả: rỗng thì ConfigurationWarningLogger báo ngay,
