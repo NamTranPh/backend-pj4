@@ -70,16 +70,14 @@ public class StreamPlaybackService implements StreamPlaybackUseCase {
     }
 
     /**
-     * Xác thực token rồi tra khoá object.
-     *
-     * <p>Token mang sẵn {@code contentId}; phải đối chiếu với {@code contentId} trên URL, nếu
-     * không thì một token hợp lệ của phim miễn phí mở được mọi phim trả phí.
+     * Xác thực token rồi tra khoá object để đọc master playlist. Nếu token không hợp lệ, ném ra ngoại lệ.
      */
     private String resolveMasterPlaylistKey(String contentId, String playbackToken) {
         PlaybackTokenPayload payload = playbackTokenService.verifyToken(playbackToken);
         if (!payload.contentId().equals(contentId)) {
             throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
         }
+        // TODO: Sau này cân nhắc kiểm tra thêm payload.userId để tránh việc token bị lộ cho người khác dùng.
 
         if ("MOVIE".equals(payload.contentType())) {
             return movieRepository.findById(contentId)
