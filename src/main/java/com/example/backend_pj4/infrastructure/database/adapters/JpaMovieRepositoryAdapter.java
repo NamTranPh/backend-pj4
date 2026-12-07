@@ -46,6 +46,11 @@ public class JpaMovieRepositoryAdapter implements MovieRepository {
     }
 
     @Override
+    public Optional<Movie> lockById(String id) {
+        return movieJpaRepository.lockById(id).map(moviePersistenceMapper::toDomain);
+    }
+
+    @Override
     public List<Movie> findByIds(Collection<String> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();

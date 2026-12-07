@@ -1,8 +1,8 @@
-// Tạo và xác thực Playback Token bằng HMAC-SHA256
-// Nói đơn giản là tạo ra một token có dạng: payload.signature
-// Token này dùng để chứng minh rằng người dùng được phép xem một content cụ thể, đồng thời token có thời gian hết hạn.
+// Tạo và xác thực Playback Token bằng HMAC-SHA256 có dạng: payload.signature
+// // Token này dùng để chứng minh rằng người dùng được phép xem một content cụ thể, đồng thời token có thời gian hết hạn.
 package com.example.backend_pj4.infrastructure.security;
 
+import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
@@ -34,11 +34,11 @@ public class HmacPlaybackTokenService implements PlaybackTokenService {
     }
 
     @Override
-    public String issueToken(String contentId, String contentType, String userId) {
+    public String issueToken(String contentId, String contentType, String userId, String masterPlaylistKey) {
         try {
             long exp = System.currentTimeMillis() / 1000 + properties.getTokenTtlSeconds();
             String payload = objectMapper.writeValueAsString(
-                    java.util.Map.of("contentId", contentId, "contentType", contentType, "userId", userId, "exp", exp));
+                    java.util.Map.of("contentId", contentId, "contentType", contentType, "userId", userId, "master", masterPlaylistKey, "exp", exp));
 
             String payloadB64 = Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -47,6 +47,25 @@ public class HmacPlaybackTokenService implements PlaybackTokenService {
         } catch (Exception e) {
             throw new RuntimeException("Failed to issue playback token", e);
         }
+    }
+
+    @Override
+    public String issueRevision(String contentId, String type, String masterKey) {
+        String key = Base64.getUrlEncoder().withoutPadding().encodeToString(masterKey.getBytes(StandardCharsets.UTF_8));
+        return key + "." + hmac("revision:" + type + ":" + contentId + ":" + key);
+    }
+
+    @Override
+    public String resolveRevision(String contentId, String type, String revision) {
+        int separator = revision.indexOf('.');
+        if (separator < 1) throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
+        String key = revision.substring(0, separator);
+        String signature = hmac("revision:" + type + ":" + contentId + ":" + key);
+        if (!MessageDigest.isEqual(signature.getBytes(StandardCharsets.US_ASCII),
+                revision.substring(separator + 1).getBytes(StandardCharsets.US_ASCII))) {
+            throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
+        }
+        return new String(Base64.getUrlDecoder().decode(key), StandardCharsets.UTF_8);
     }
 
     @Override
@@ -80,7 +99,8 @@ public class HmacPlaybackTokenService implements PlaybackTokenService {
             return new PlaybackTokenPayload(
                     node.get("contentId").asText(),
                     node.get("contentType").asText(),
-                    node.get("userId").asText()
+                    node.get("userId").asText(),
+                    node.path("master").asText(null)
             );
         } catch (CustomException e) {
             throw e;

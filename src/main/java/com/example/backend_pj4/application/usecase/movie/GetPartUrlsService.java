@@ -6,26 +6,26 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.backend_pj4.common.constants.UploadConstants;
 import com.example.backend_pj4.application.dto.movie.PresignedUrlResult;
 import com.example.backend_pj4.application.port.in.movie.GetPartUrlsUseCase;
 import com.example.backend_pj4.application.port.out.FileStorageService;
+import com.example.backend_pj4.application.service.VideoUploadParts;
 import com.example.backend_pj4.common.constants.ErrorCode;
+import com.example.backend_pj4.common.constants.UploadConstants;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.UploadSession;
 import com.example.backend_pj4.domain.repository.UploadSessionRepository;
+import com.example.backend_pj4.infrastructure.config.properties.MinioProperties;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class GetPartUrlsService implements GetPartUrlsUseCase {
 
-    private static final String BUCKET = "movie-raw";
+    private final MinioProperties storageProperties;
     private final UploadSessionRepository uploadSessionRepository;
     private final FileStorageService fileStorageService;
-
-    public GetPartUrlsService(UploadSessionRepository uploadSessionRepository, FileStorageService fileStorageService) {
-        this.uploadSessionRepository = uploadSessionRepository;
-        this.fileStorageService = fileStorageService;
-    }
 
     @Override
     @Transactional(readOnly = true)
@@ -40,10 +40,14 @@ public class GetPartUrlsService implements GetPartUrlsUseCase {
             throw new CustomException(ErrorCode.UPLOAD_SESSION_EXPIRED);
         }
 
+        for (Integer number : partNumbers) {
+            if (number == null) throw new CustomException(ErrorCode.UPLOAD_INVALID_PART);
+            VideoUploadParts.size(session.getFileSizeBytes(), number);
+        }
         return partNumbers.stream()
                 .map(partNumber -> {
                     String url = fileStorageService.getPresignedUploadUrl(
-                            BUCKET, session.getRawFileKey(), session.getUploadId(),
+                            storageProperties.getBucketRaw(), session.getRawFileKey(), session.getUploadId(),
                             partNumber, UploadConstants.PRESIGNED_URL_EXPIRY_SECONDS);
                     return new PresignedUrlResult(partNumber, url);
                 })

@@ -2,7 +2,7 @@
 
 > **Mục đích:** Tài liệu database - schema, index, relation, data flow
 
-**Cập nhật lần cuối:** 2026-10-11  
+**Cập nhật lần cuối:** 2026-12-06
 **Database:** MySQL 8.0+  
 **Charset:** UTF-8
 
@@ -19,34 +19,49 @@
 
 ## Danh sách bảng
 
-| STT | Bảng                 | Mục đích                                  | Rows dự kiến |
-| --- | -------------------- | ----------------------------------------- | ------------ |
-| 1   | `user`               | Người dùng                                | ~10k         |
-| 2   | `genre`              | Thể loại phim                             | ~100         |
-| 3   | `movie`              | Thông tin phim                            | ~1k          |
-| 4   | `movie_genre`        | Liên kết phim - thể loại                  | ~5k          |
-| 5   | `episode`            | Tập phim (series)                         | ~5k          |
-| 6   | `upload_session`     | Phiên upload video resumable              | ~100         |
-| 7   | `upload_part`        | Part đã upload trong phiên                | ~5k          |
-| 8   | `comment`            | Bình luận                                 | ~100k        |
-| 9   | `rating`             | Đánh giá                                  | ~50k         |
-| 10  | `list_favorite`      | Danh sách yêu thích                       | ~100k        |
-| 11  | `history_watching`   | Lịch sử xem                               | ~500k        |
-| 12  | `membership_plan`    | Gói thành viên                            | ~5           |
-| 13  | `membership`         | Đăng ký thành viên                        | ~5k          |
-| 14  | `payment_order`      | Đơn thanh toán                            | ~5k          |
-| 15  | `payment_refund`     | Phiếu hoàn tiền độc lập (Chuẩn 3NF)       | ~1k          |
-| 16  | `refresh_token`      | Refresh token session                     | ~10k         |
-| 17  | `otp_verification`   | OTP xác thực                              | ~10k         |
-| 18  | `email_verification` | ⛔ **CHƯA DÙNG** — xem ghi chú ở mục 18   | **0**        |
-| 19  | `notification`       | Thông báo                                 | ~50k         |
-| 20  | `report`             | ⏳ **CHƯA DÙNG** — module chưa làm        | **0**        |
-| 21  | `outbox_event`       | ⏳ **CHƯA DÙNG** — chưa có message broker | **0**        |
-| 22  | `comment_like`       | Lượt thích bình luận                      | ~300k        |
-| 23  | `actor`              | Diễn viên                                 | ~10k         |
-| 24  | `movie_actor`        | Phân vai diễn viên trong phim             | ~50k         |
+| STT | Bảng                 | Mục đích                                  | Rows dự kiến           |
+| --- | -------------------- | ----------------------------------------- | ---------------------- |
+| 1   | `user`               | Người dùng                                | ~10k                   |
+| 2   | `genre`              | Thể loại phim                             | ~100                   |
+| 3   | `movie`              | Thông tin phim                            | ~1k                    |
+| 4   | `movie_genre`        | Liên kết phim - thể loại                  | ~5k                    |
+| 5   | `episode`            | Tập phim (series)                         | ~5k                    |
+| 6   | `upload_session`     | Phiên upload video resumable              | ~100                   |
+| 7   | `upload_part`        | Part đã upload trong phiên                | ~5k                    |
+| 8   | `comment`            | Bình luận                                 | ~100k                  |
+| 9   | `rating`             | Đánh giá                                  | ~50k                   |
+| 10  | `list_favorite`      | Danh sách yêu thích                       | ~100k                  |
+| 11  | `history_watching`   | Lịch sử xem                               | ~500k                  |
+| 12  | `membership_plan`    | Gói thành viên                            | ~5                     |
+| 13  | `membership`         | Đăng ký thành viên                        | ~5k                    |
+| 14  | `payment_order`      | Đơn thanh toán                            | ~5k                    |
+| 15  | `payment_refund`     | Phiếu hoàn tiền độc lập (Chuẩn 3NF)       | ~1k                    |
+| 16  | `refresh_token`      | Refresh token session                     | ~10k                   |
+| 17  | `otp_verification`   | OTP xác thực                              | ~10k                   |
+| 18  | `email_verification` | ⛔ **CHƯA DÙNG** — xem ghi chú ở mục 18   | **0**                  |
+| 19  | `notification`       | Thông báo                                 | ~50k                   |
+| 20  | `report`             | ⏳ **CHƯA DÙNG** — module chưa làm        | **0**                  |
+| 21  | `outbox_event`       | ⏳ **CHƯA DÙNG** — chưa có message broker | **0**                  |
+| 22  | `comment_like`       | Lượt thích bình luận                      | ~300k                  |
+| 23  | `actor`              | Diễn viên                                 | ~10k                   |
+| 24  | `movie_actor`        | Phân vai diễn viên trong phim             | ~50k                   |
+| 25  | `video_publication`  | Bản nguồn và tiến độ xuất bản HLS         | Một dòng mỗi bản nguồn |
 
 ---
+
+### 25. video_publication
+
+| Cột                 | Kiểu                  | Vai trò                                                                                           |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| raw_key             | VARCHAR(500), PK      | Object key duy nhất của file nguồn                                                                |
+| content_id, episode | VARCHAR(36), BOOLEAN  | ID nội dung và cờ phân biệt tập với phim                                                          |
+| state               | VARCHAR(16)           | STAGED → QUEUED → RUNNING → PUBLISHED hoặc FAILED                                                 |
+| attempt             | VARCHAR(36), nullable | UUID của lần transcode, phân tách thư mục HLS và ngăn worker cũ đổi playlist                      |
+| lease_until         | DATETIME(6), nullable | Thời hạn giữ công việc của worker. Worker gia hạn khi chạy và có thể nhận lại việc sau gián đoạn. |
+
+Index `idx_video_publication_queue (state, lease_until)` hỗ trợ lấy việc. Khi worker thành công, backend đổi master playlist của nội dung, xóa tham chiếu RAW đang chờ và ghi PUBLISHED trong cùng transaction. Sau commit mới dọn file RAW. HLS của bản đã phát vẫn được giữ để phục vụ phiên xem cũ.
+
+Migration MySQL nằm ở `src/main/resources/db/migration/` — baseline `V1__create_all_tables.sql` tạo full 24 bảng (khớp `ddl-auto=update`); thay đổi sau thêm `V2__...`, `V3__...`. Flyway đang tắt (`spring.flyway.enabled=false`), runtime vẫn dùng JPA; ai muốn chạy kiểu migration thì bật Flyway + chuyển `ddl-auto` sang `validate`. Bảng mới không yêu cầu cập nhật dữ liệu phim/tập cũ. Với bản cũ có cả hai key, backend ưu tiên RAW khi object nguồn còn tồn tại và mới hơn master cũ.
 
 ## Chi tiết các bảng
 
@@ -585,7 +600,6 @@ Cấu trúc bảng (giữ lại để tham khảo nếu sau này cần làm lạ
 
 ---
 
-
 ### 19. notification (Thông báo)
 
 | STT | Column         | Type                                                                                     | Constraint                   | Description               |
@@ -642,7 +656,6 @@ Cấu trúc bảng (giữ lại để tham khảo nếu sau này cần làm lạ
 - INDEX: idx_report_reporter_id, idx_report_target_type, idx_report_status, idx_report_deleted_at
 
 ---
-
 
 ### 21. outbox_event ⏳ CHƯA DÙNG
 
@@ -706,7 +719,6 @@ Cấu trúc bảng (giữ lại để tham khảo nếu sau này cần làm lạ
 **Relationships:** ManyToOne → user, comment
 
 ---
-
 
 ### 23. actor (Diễn viên)
 

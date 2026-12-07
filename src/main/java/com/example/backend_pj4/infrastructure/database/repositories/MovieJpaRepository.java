@@ -5,9 +5,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,6 +25,10 @@ import com.example.backend_pj4.infrastructure.database.entities.MovieJpaEntity;
  */
 public interface MovieJpaRepository
                 extends JpaRepository<MovieJpaEntity, String>, JpaSpecificationExecutor<MovieJpaEntity> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from MovieJpaEntity e where e.id = :id")
+    Optional<MovieJpaEntity> lockById(@Param("id") String id);
+
 
         Optional<MovieJpaEntity> findBySlug(String slug);
 
@@ -109,6 +115,7 @@ public interface MovieJpaRepository
         @Query("""
                             SELECT m FROM MovieJpaEntity m
                             WHERE m.status = :status
+          AND NOT EXISTS (SELECT p.rawKey FROM VideoPublicationJpaEntity p WHERE p.rawKey = m.rawFileKey)
                               AND (m.updatedAt < :threshold OR (m.updatedAt IS NULL AND m.createdAt < :threshold))
                         """)
         List<MovieJpaEntity> findStuckProcessingMovies(

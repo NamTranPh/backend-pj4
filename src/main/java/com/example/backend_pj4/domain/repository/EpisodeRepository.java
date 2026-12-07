@@ -15,6 +15,7 @@ public interface EpisodeRepository {
     Episode save(Episode episode);
     PageResult<Episode> find(EpisodeFilter filter, PageQuery query);
     Optional<Episode> findById(String id);
+    Optional<Episode> lockById(String id);
     List<Episode> findByIds(Collection<String> ids);
     Optional<Episode> findByMovieIdAndEpisodeNumber(String movieId, Integer episodeNumber);
     /** Toàn bộ tập của một phim theo thứ tự, dùng ở trang chi tiết phim. */

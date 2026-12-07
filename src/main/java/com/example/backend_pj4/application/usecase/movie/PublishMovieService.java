@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.backend_pj4.application.dto.movie.MovieResult;
 import com.example.backend_pj4.application.mapper.MovieResultMapper;
 import com.example.backend_pj4.application.port.in.movie.PublishMovieUseCase;
-import com.example.backend_pj4.application.usecase.streaming.TranscodeMovieService;
+import com.example.backend_pj4.application.usecase.streaming.VideoPublicationService;
 import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.constants.enums.MovieType;
 import com.example.backend_pj4.common.constants.enums.VideoStatus;
@@ -23,28 +23,28 @@ public class PublishMovieService implements PublishMovieUseCase {
 
     private final MovieRepository movieRepository;
     private final EpisodeRepository episodeRepository;
-    private final TranscodeMovieService transcodeMovieService;
+    private final VideoPublicationService publicationService;
     private final MovieResultMapper movieResultMapper;
 
     public PublishMovieService(
             MovieRepository movieRepository,
             EpisodeRepository episodeRepository,
-            TranscodeMovieService transcodeMovieService,
+            VideoPublicationService publicationService,
             MovieResultMapper movieResultMapper
     ) {
         this.movieRepository = movieRepository;
         this.episodeRepository = episodeRepository;
-        this.transcodeMovieService = transcodeMovieService;
+        this.publicationService = publicationService;
         this.movieResultMapper = movieResultMapper;
     }
 
     @Override
     @Transactional
     public MovieResult execute(String movieId) {
-        Movie movie = movieRepository.findById(movieId)
+        Movie movie = movieRepository.lockById(movieId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MOVIE_NOT_FOUND));
 
-        if (movie.getStatus() == VideoStatus.READY) {
+        if (movie.getMovieType() != MovieType.SINGLE && movie.getStatus() == VideoStatus.READY) {
             return movieResultMapper.toResult(movie);
         }
 
@@ -56,6 +56,13 @@ public class PublishMovieService implements PublishMovieUseCase {
     }
 
     private MovieResult publishSingleMovie(Movie movie) {
+        if (publicationService.queue(movie.getId(), false, movie.getRawFileKey(), movie.getMasterPlaylistKey())) {
+            if (movie.getMasterPlaylistKey() == null) {
+                movie = movieRepository.save(movie.toBuilder().status(VideoStatus.PROCESSING).build());
+            }
+            return movieResultMapper.toResult(movie);
+        }
+
         if (movie.getMasterPlaylistKey() != null && !movie.getMasterPlaylistKey().isBlank()) {
             Movie published = movieRepository.save(movie.toBuilder()
                     .status(VideoStatus.READY)
@@ -64,17 +71,7 @@ public class PublishMovieService implements PublishMovieUseCase {
             return movieResultMapper.toResult(published);
         }
 
-        if (movie.getRawFileKey() == null || movie.getRawFileKey().isBlank()) {
-            throw new CustomException(ErrorCode.MOVIE_NO_VIDEO);
-        }
-
-        Movie processing = movieRepository.save(movie.toBuilder()
-                .status(VideoStatus.PROCESSING)
-                .build());
-
-        transcodeMovieService.transcodeAsync(movie.getId(), movie.getRawFileKey());
-        log.info("Movie publish triggered transcode movieId={}", movie.getId());
-        return movieResultMapper.toResult(processing);
+        throw new CustomException(ErrorCode.MOVIE_NO_VIDEO);
     }
 
     private MovieResult publishSeriesMovie(Movie movie) {

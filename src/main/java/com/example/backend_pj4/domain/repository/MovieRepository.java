@@ -14,6 +14,7 @@ public interface MovieRepository {
     Movie save(Movie movie);
     PageResult<Movie> find(MovieFilter filter, PageQuery query);
     Optional<Movie> findById(String id);
+    Optional<Movie> lockById(String id);
     List<Movie> findByIds(Collection<String> ids);
     Optional<Movie> findBySlug(String slug);
     boolean existsBySlug(String slug);

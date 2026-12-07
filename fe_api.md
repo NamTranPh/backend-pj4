@@ -210,30 +210,46 @@ Tương tự cho CMS: `POST /api/v1/admin/auth/refresh-token`.
 ```
 POST /api/v1/admin/movies/{movieId}/uploads
   → Request: fileName, fileSizeBytes
-  → Response: uploadId, rawFileKey, partSizeBytes (16MB), expiresAt (24h)
+  → Response: id (sessionId trong URL), uploadId (ID multipart của MinIO), rawFileKey, partSizeBytes (16 MiB), expiresAt (24h)
 
-POST /api/v1/admin/movies/{movieId}/uploads/{uploadId}/part-urls
+POST /api/v1/admin/movies/{movieId}/uploads/{sessionId}/part-urls
   → Request: partNumbers [1,2,3...]
   → Response: presigned URLs (900s expiry mỗi URL)
 
 [Client upload parts trực tiếp lên MinIO qua presigned URL]
 
-POST /api/v1/admin/movies/{movieId}/uploads/{uploadId}/parts/{partNumber}/completed
+POST /api/v1/admin/movies/{movieId}/uploads/{sessionId}/parts/{partNumber}/completed
   → Request: etag (từ MinIO response), sizeBytes
   → Response: recorded
 
-POST /api/v1/admin/movies/{movieId}/uploads/{uploadId}/complete
+POST /api/v1/admin/movies/{movieId}/uploads/{sessionId}/complete
   → Response: upload hoàn tất
 
-GET /api/v1/admin/movies/{movieId}/uploads/{uploadId}/status
+GET /api/v1/admin/movies/{movieId}/uploads/{sessionId}/status
   → Response: parts[], progress, expiresAt (dùng để resume)
 
-DELETE /api/v1/admin/movies/{movieId}/uploads/{uploadId}
+DELETE /api/v1/admin/movies/{movieId}/uploads/{sessionId}
   → Hủy upload, cleanup MinIO
 ```
 
 Episode upload tương tự, path: `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/...`
 
+#### Hoàn tất upload và xuất bản video
+
+- Backend nhận tối đa 50 GiB mỗi file. CMS có thể xin nhiều nhóm `partNumbers` trong cùng phiên và xin lại URL cho các part chưa hoàn tất. URL PUT hiện có hạn 900 giây.
+- Sau PUT, gửi ETag thật từ response của MinIO và số byte của part. Gửi lại cùng số part cập nhật biên nhận. Số part bắt đầu từ 1. Part cuối có thể nhỏ hơn 16 MiB. Backend đối chiếu đủ part và kích thước object thật trước khi trả `COMPLETED`. Gọi lại complete trả kết quả của phiên đã hoàn tất.
+- `upload_invalid_part` trả HTTP 400 khi số thứ tự, số byte hoặc ETag sai. `upload_missing_parts` báo thiếu part. `upload_invalid_file_size` báo kích thước file không hợp lệ hoặc không khớp sau ghép.
+- Lưu metadata giữ nguyên video. Upload xong tạo bản chờ. POST `/{id}/publish` xếp bản chờ vào hàng đợi. Nếu đã có bản đang phát, trạng thái nội dung có thể vẫn là `READY` trong lúc xử lý bản thay thế. Sau lỗi có thể gọi publish lại.
+- Hai endpoint ADMIN là GET `/api/v1/admin/movies/{id}/preview` và GET `/api/v1/admin/movies/{movieId}/episodes/{id}/preview`. Đọc kết quả ở `data` của envelope.
+
+| Trường                      | Ý nghĩa                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `type`, `url`               | `RAW` trả presigned GET tuyệt đối của file đang chờ. `HLS` trả đường dẫn master trên origin API.                          |
+| `token`, `expiresInSeconds` | RAW có token null, mặc định 900 giây. HLS có playback token, mặc định 300 giây. Khi mở lại hoặc hết hạn, lấy preview mới. |
+| `status`                    | Trạng thái của phim/tập.                                                                                                  |
+| `publicationStatus`         | Trạng thái của file admin đang xem, gồm `STAGED`, `QUEUED`, `RUNNING`, `FAILED`, `PUBLISHED`.                             |
+
+API người xem trả `playbackUrl` kèm `token` và `revision`. Giữ nguyên URL do backend cấp. Khi gia hạn token, giữ nguyên `revision` để phát tiếp cùng bản HLS. Phim/tập chưa có video trả HTTP 400 với `movie_no_video` hoặc `episode_no_video`.
 
 ### 6. Payment Flow (PayOS) & Refund Flow
 
@@ -632,14 +648,14 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ## MOVIE VIDEO UPLOAD Module (Admin)
 
-| STT | Chức năng         | Method | Path                                                                             | Auth  | Request                 | Response             |
-| --- | ----------------- | ------ | -------------------------------------------------------------------------------- | ----- | ----------------------- | -------------------- |
-| 1   | Start upload      | POST   | `/api/v1/admin/movies/{movieId}/uploads`                                         | Admin | fileName, fileSizeBytes | UploadSessionResult  |
-| 2   | Get upload status | GET    | `/api/v1/admin/movies/{movieId}/uploads/{uploadId}/status`                       | Admin | -                       | UploadSessionResult  |
-| 3   | Get part URLs     | POST   | `/api/v1/admin/movies/{movieId}/uploads/{uploadId}/part-urls`                    | Admin | partNumbers [1,2,3...]  | [PresignedUrlResult] |
-| 4   | Record part done  | POST   | `/api/v1/admin/movies/{movieId}/uploads/{uploadId}/parts/{partNumber}/completed` | Admin | etag, sizeBytes         | void                 |
-| 5   | Complete upload   | POST   | `/api/v1/admin/movies/{movieId}/uploads/{uploadId}/complete`                     | Admin | -                       | UploadSessionResult  |
-| 6   | Cancel upload     | DELETE | `/api/v1/admin/movies/{movieId}/uploads/{uploadId}`                              | Admin | -                       | void                 |
+| STT | Chức năng         | Method | Path                                                                              | Auth  | Request                 | Response             |
+| --- | ----------------- | ------ | --------------------------------------------------------------------------------- | ----- | ----------------------- | -------------------- |
+| 1   | Start upload      | POST   | `/api/v1/admin/movies/{movieId}/uploads`                                          | Admin | fileName, fileSizeBytes | UploadSessionResult  |
+| 2   | Get upload status | GET    | `/api/v1/admin/movies/{movieId}/uploads/{sessionId}/status`                       | Admin | -                       | UploadSessionResult  |
+| 3   | Get part URLs     | POST   | `/api/v1/admin/movies/{movieId}/uploads/{sessionId}/part-urls`                    | Admin | partNumbers [1,2,3...]  | [PresignedUrlResult] |
+| 4   | Record part done  | POST   | `/api/v1/admin/movies/{movieId}/uploads/{sessionId}/parts/{partNumber}/completed` | Admin | etag, sizeBytes         | void                 |
+| 5   | Complete upload   | POST   | `/api/v1/admin/movies/{movieId}/uploads/{sessionId}/complete`                     | Admin | -                       | UploadSessionResult  |
+| 6   | Cancel upload     | DELETE | `/api/v1/admin/movies/{movieId}/uploads/{sessionId}`                              | Admin | -                       | void                 |
 
 **UploadSessionResult DTO:**
 
@@ -693,14 +709,14 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ### Episode Video Upload
 
-| STT | Chức năng         | Method | Path                                                                                           | Auth  | Request                 | Response             |
-| --- | ----------------- | ------ | ---------------------------------------------------------------------------------------------- | ----- | ----------------------- | -------------------- |
-| 6   | Start upload      | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads`                                         | Admin | fileName, fileSizeBytes | UploadSessionResult  |
-| 7   | Get upload status | GET    | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{uploadId}/status`                       | Admin | -                       | UploadSessionResult  |
-| 8   | Get part URLs     | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{uploadId}/part-urls`                    | Admin | partNumbers [1,2,3...]  | [PresignedUrlResult] |
-| 9   | Record part done  | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{uploadId}/parts/{partNumber}/completed` | Admin | etag, sizeBytes         | void                 |
-| 10  | Complete upload   | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{uploadId}/complete`                     | Admin | -                       | UploadSessionResult  |
-| 11  | Cancel upload     | DELETE | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{uploadId}`                              | Admin | -                       | void                 |
+| STT | Chức năng         | Method | Path                                                                                            | Auth  | Request                 | Response             |
+| --- | ----------------- | ------ | ----------------------------------------------------------------------------------------------- | ----- | ----------------------- | -------------------- |
+| 6   | Start upload      | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads`                                          | Admin | fileName, fileSizeBytes | UploadSessionResult  |
+| 7   | Get upload status | GET    | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{sessionId}/status`                       | Admin | -                       | UploadSessionResult  |
+| 8   | Get part URLs     | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{sessionId}/part-urls`                    | Admin | partNumbers [1,2,3...]  | [PresignedUrlResult] |
+| 9   | Record part done  | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{sessionId}/parts/{partNumber}/completed` | Admin | etag, sizeBytes         | void                 |
+| 10  | Complete upload   | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{sessionId}/complete`                     | Admin | -                       | UploadSessionResult  |
+| 11  | Cancel upload     | DELETE | `/api/v1/admin/movies/{movieId}/episodes/{id}/uploads/{sessionId}`                              | Admin | -                       | void                 |
 
 > Public: Episodes trả kèm trong MovieDetailResult khi GET `/api/v1/movies/{slug}` (nếu SERIES)
 
@@ -955,13 +971,13 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ## PAYMENT Module (User)
 
-| STT | Chức năng             | Method | Path                                        | Auth   | Request                                                                     | Response                                |
-| --- | --------------------- | ------ | ------------------------------------------- | ------ | --------------------------------------------------------------------------- | --------------------------------------- |
-| 1   | Tạo đơn thanh toán    | POST   | `/api/v1/payments/create-order`             | User   | CreatePaymentRequest                                                        | PaymentOrderResult (201)                |
-| 2   | Hủy đơn đang chờ      | POST   | `/api/v1/payments/{transactionCode}/cancel` | User   | -                                                                           | PaymentOrderResult (200)                |
-| 3   | PayOS webhook         | POST   | `/api/v1/payments/payos/webhook`            | Public | raw JSON (PayOS)                                                            | void                                    |
-| 4   | Kiểm tra trạng thái   | GET    | `/api/v1/payments/{transactionCode}/status` | User   | -                                                                           | PaymentOrderResult                      |
-| 5   | Lịch sử đơn của tôi   | GET    | `/api/v1/payments/my-orders`                | User   | phân trang (`page`, `limit`, `sortBy`, `sortDir`)                           | List\<PaymentOrderResult\> + pagination |
+| STT | Chức năng           | Method | Path                                        | Auth   | Request                                           | Response                                |
+| --- | ------------------- | ------ | ------------------------------------------- | ------ | ------------------------------------------------- | --------------------------------------- |
+| 1   | Tạo đơn thanh toán  | POST   | `/api/v1/payments/create-order`             | User   | CreatePaymentRequest                              | PaymentOrderResult (201)                |
+| 2   | Hủy đơn đang chờ    | POST   | `/api/v1/payments/{transactionCode}/cancel` | User   | -                                                 | PaymentOrderResult (200)                |
+| 3   | PayOS webhook       | POST   | `/api/v1/payments/payos/webhook`            | Public | raw JSON (PayOS)                                  | void                                    |
+| 4   | Kiểm tra trạng thái | GET    | `/api/v1/payments/{transactionCode}/status` | User   | -                                                 | PaymentOrderResult                      |
+| 5   | Lịch sử đơn của tôi | GET    | `/api/v1/payments/my-orders`                | User   | phân trang (`page`, `limit`, `sortBy`, `sortDir`) | List\<PaymentOrderResult\> + pagination |
 
 > **Lưu ý F12 Cleanliness:** API hủy đơn `POST /{transactionCode}/cancel` luôn trả về **HTTP 200 OK** kể cả khi đơn đã `COMPLETED` hoặc đã `CANCELLED` trước đó. FE đọc trường `status` trong `data` để hiển thị Toast thông báo trạng thái hiện tại của đơn, không ném HTTP 400 làm đỏ Network tab (F12).
 

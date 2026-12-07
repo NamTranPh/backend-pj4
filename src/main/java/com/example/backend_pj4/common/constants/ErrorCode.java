@@ -58,6 +58,7 @@ public enum ErrorCode {
     UPLOAD_SESSION_NOT_FOUND("Upload session not found.", HttpStatus.NOT_FOUND),
     UPLOAD_SESSION_EXPIRED("Upload session has expired.", HttpStatus.BAD_REQUEST),
     UPLOAD_INVALID_FILE_SIZE("File size is invalid.", HttpStatus.BAD_REQUEST),
+    UPLOAD_INVALID_PART("Invalid upload part number, size or ETag.", HttpStatus.BAD_REQUEST),
     UPLOAD_MISSING_PARTS("Some parts are missing.", HttpStatus.BAD_REQUEST),
     UPLOAD_ALREADY_COMPLETED("Upload is already completed.", HttpStatus.CONFLICT),
 

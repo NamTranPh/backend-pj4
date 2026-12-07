@@ -18,4 +18,5 @@ public class PlaybackProperties {
     private String tokenSecret;
 
     private int tokenTtlSeconds;
+    private int rawPreviewTtlSeconds;
 }

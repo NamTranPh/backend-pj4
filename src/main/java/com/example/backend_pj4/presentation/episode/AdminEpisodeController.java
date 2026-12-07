@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -24,6 +25,7 @@ import com.example.backend_pj4.application.command.movie.RecordUploadPartCommand
 import com.example.backend_pj4.application.command.movie.StartUploadCommand;
 import com.example.backend_pj4.application.dto.episode.EpisodeResult;
 import com.example.backend_pj4.application.dto.media.MediaUploadResult;
+import com.example.backend_pj4.application.dto.movie.AdminPreviewResult;
 import com.example.backend_pj4.application.dto.movie.PresignedUrlResult;
 import com.example.backend_pj4.application.dto.movie.UploadSessionResult;
 import com.example.backend_pj4.application.port.in.episode.CreateEpisodeUseCase;
@@ -34,11 +36,13 @@ import com.example.backend_pj4.application.port.in.episode.UpdateEpisodeUseCase;
 import com.example.backend_pj4.application.port.in.episode.UploadEpisodePreviewImageUseCase;
 import com.example.backend_pj4.application.port.in.movie.CancelUploadUseCase;
 import com.example.backend_pj4.application.port.in.movie.CompleteUploadUseCase;
+import com.example.backend_pj4.application.port.in.movie.GetAdminPreviewUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetPartUrlsUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetUploadStatusUseCase;
 import com.example.backend_pj4.application.port.in.movie.RecordUploadPartUseCase;
 import com.example.backend_pj4.application.port.in.movie.StartUploadUseCase;
 import com.example.backend_pj4.common.annotation.AuthRequired;
+import com.example.backend_pj4.common.annotation.AuthResultUser;
 import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.common.pagination.PageResult;
@@ -73,6 +77,7 @@ public class AdminEpisodeController {
     private final CancelUploadUseCase cancelUploadUseCase;
     private final GetUploadStatusUseCase getUploadStatusUseCase;
     private final PublishEpisodeUseCase publishEpisodeUseCase;
+    private final GetAdminPreviewUseCase getAdminPreviewUseCase;
 
     public AdminEpisodeController(
             CreateEpisodeUseCase createEpisodeUseCase,
@@ -86,7 +91,8 @@ public class AdminEpisodeController {
             CompleteUploadUseCase completeUploadUseCase,
             CancelUploadUseCase cancelUploadUseCase,
             GetUploadStatusUseCase getUploadStatusUseCase,
-            PublishEpisodeUseCase publishEpisodeUseCase
+            PublishEpisodeUseCase publishEpisodeUseCase,
+            GetAdminPreviewUseCase getAdminPreviewUseCase
     ) {
         this.createEpisodeUseCase = createEpisodeUseCase;
         this.updateEpisodeUseCase = updateEpisodeUseCase;
@@ -100,6 +106,7 @@ public class AdminEpisodeController {
         this.cancelUploadUseCase = cancelUploadUseCase;
         this.getUploadStatusUseCase = getUploadStatusUseCase;
         this.publishEpisodeUseCase = publishEpisodeUseCase;
+        this.getAdminPreviewUseCase = getAdminPreviewUseCase;
     }
 
     // ===== CRUD =====
@@ -162,6 +169,17 @@ public class AdminEpisodeController {
     public ResponseEntity<Void> delete(@PathVariable String movieId, @PathVariable String id) {
         deleteEpisodeUseCase.execute(movieId, id);
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Xem trước video tập phim cho quản trị viên (RAW trước transcode, HLS sau transcode). Quyền truy cập: ADMIN.")
+    @GetMapping("/{id}/preview")
+    public ResponseEntity<AdminPreviewResult> preview(
+            @PathVariable String movieId,
+            @PathVariable String id,
+            @AuthResultUser UserDetails userDetails
+    ) {
+        return ResponseEntity.ok(
+                getAdminPreviewUseCase.previewEpisode(movieId, id, userDetails.getUsername()));
     }
 
     @Operation(summary = "Xuất bản tập phim. Trigger transcode nếu video chưa được xử lý. Quyền truy cập: ADMIN.")

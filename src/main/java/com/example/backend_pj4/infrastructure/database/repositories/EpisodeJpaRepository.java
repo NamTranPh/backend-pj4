@@ -4,9 +4,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,10 @@ import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import com.example.backend_pj4.infrastructure.database.entities.EpisodeJpaEntity;
 
 public interface EpisodeJpaRepository extends JpaRepository<EpisodeJpaEntity, String> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from EpisodeJpaEntity e where e.id = :id")
+    Optional<EpisodeJpaEntity> lockById(@Param("id") String id);
+
 
     /** Tập của một phim, tìm theo tiêu đề. Search rỗng thì trả tất cả. */
     @Query("SELECT e FROM EpisodeJpaEntity e WHERE e.movie.id = :movieId "
@@ -33,6 +39,7 @@ public interface EpisodeJpaRepository extends JpaRepository<EpisodeJpaEntity, St
     @Query("""
         SELECT e FROM EpisodeJpaEntity e
         WHERE e.status = :status
+          AND NOT EXISTS (SELECT p.rawKey FROM VideoPublicationJpaEntity p WHERE p.rawKey = e.rawFileKey)
           AND (e.updatedAt < :threshold OR (e.updatedAt IS NULL AND e.createdAt < :threshold))
     """)
     List<EpisodeJpaEntity> findStuckProcessingEpisodes(

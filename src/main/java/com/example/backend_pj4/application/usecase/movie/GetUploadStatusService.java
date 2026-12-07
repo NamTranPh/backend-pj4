@@ -6,23 +6,24 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.backend_pj4.common.constants.UploadConstants;
 import com.example.backend_pj4.application.dto.movie.UploadPartResult;
 import com.example.backend_pj4.application.dto.movie.UploadSessionResult;
 import com.example.backend_pj4.application.port.in.movie.GetUploadStatusUseCase;
 import com.example.backend_pj4.common.constants.ErrorCode;
+import com.example.backend_pj4.common.constants.UploadConstants;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.UploadSession;
 import com.example.backend_pj4.domain.repository.UploadSessionRepository;
+import com.example.backend_pj4.infrastructure.config.properties.MinioProperties;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class GetUploadStatusService implements GetUploadStatusUseCase {
 
+    private final MinioProperties storageProperties;
     private final UploadSessionRepository uploadSessionRepository;
-
-    public GetUploadStatusService(UploadSessionRepository uploadSessionRepository) {
-        this.uploadSessionRepository = uploadSessionRepository;
-    }
 
     @Override
     @Transactional(readOnly = true)
@@ -38,7 +39,7 @@ public class GetUploadStatusService implements GetUploadStatusUseCase {
 
         return new UploadSessionResult(
                 session.getId(), session.getTargetId(), session.getUploadId(),
-                session.getRawFileKey(), "movie-raw", session.getFileSizeBytes(),
+                session.getRawFileKey(), storageProperties.getBucketRaw(), session.getFileSizeBytes(),
                 session.getFileName(), UploadConstants.PART_SIZE_BYTES,
                 session.getStatus(), partResults,
                 session.getExpiresAt(), session.getCreatedAt()

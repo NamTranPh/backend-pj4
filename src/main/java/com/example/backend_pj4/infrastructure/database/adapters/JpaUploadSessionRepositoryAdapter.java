@@ -26,12 +26,22 @@ public class JpaUploadSessionRepositoryAdapter implements UploadSessionRepositor
 
     @Override
     public UploadSession save(UploadSession session) {
-        return mapper.toDomain(repository.save(mapper.toEntity(session)));
+        if (session.getId() == null) {
+            return mapper.toDomain(repository.save(mapper.toEntity(session)));
+        }
+        UploadSessionJpaEntity entity = repository.findById(session.getId()).orElseThrow();
+        entity.setStatus(session.getStatus());
+        return mapper.toDomain(repository.save(entity));
     }
 
     @Override
     public Optional<UploadSession> findById(String id) {
         return repository.findById(id).map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<UploadSession> lockById(String id) {
+        return repository.lockById(id).map(mapper::toDomain);
     }
 
     @Override
@@ -45,15 +55,25 @@ public class JpaUploadSessionRepositoryAdapter implements UploadSessionRepositor
     }
 
     @Override
+    public Optional<String> fileNameByRawKey(String key) {
+        return repository.fileNameByRawKey(key);
+    }
+
+    @Override
     public void addPart(String sessionId, int partNumber, String etag, long sizeBytes) {
         UploadSessionJpaEntity session = repository.findById(sessionId)
                 .orElseThrow(() -> new RuntimeException("Upload session not found: " + sessionId));
-        UploadPartJpaEntity part = new UploadPartJpaEntity();
+        UploadPartJpaEntity part = session.getParts().stream()
+                .filter(existing -> existing.getPartNumber() == partNumber)
+                .findFirst().orElseGet(() -> {
+                    UploadPartJpaEntity added = new UploadPartJpaEntity();
+                    session.getParts().add(added);
+                    return added;
+                });
         part.setSession(session);
         part.setPartNumber(partNumber);
         part.setEtag(etag);
         part.setSizeBytes(sizeBytes);
-        session.getParts().add(part);
         repository.save(session);
     }
 }

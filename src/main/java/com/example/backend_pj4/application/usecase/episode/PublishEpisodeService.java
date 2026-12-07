@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.backend_pj4.application.dto.episode.EpisodeResult;
 import com.example.backend_pj4.application.mapper.EpisodeResultMapper;
 import com.example.backend_pj4.application.port.in.episode.PublishEpisodeUseCase;
-import com.example.backend_pj4.application.usecase.streaming.TranscodeEpisodeService;
+import com.example.backend_pj4.application.usecase.streaming.VideoPublicationService;
 import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import com.example.backend_pj4.common.exceptions.CustomException;
@@ -20,24 +20,31 @@ import lombok.extern.slf4j.Slf4j;
 public class PublishEpisodeService implements PublishEpisodeUseCase {
 
     private final EpisodeRepository episodeRepository;
-    private final TranscodeEpisodeService transcodeEpisodeService;
+    private final VideoPublicationService publicationService;
     private final EpisodeResultMapper episodeResultMapper;
 
     public PublishEpisodeService(
             EpisodeRepository episodeRepository,
-            TranscodeEpisodeService transcodeEpisodeService,
+            VideoPublicationService publicationService,
             EpisodeResultMapper episodeResultMapper
     ) {
         this.episodeRepository = episodeRepository;
-        this.transcodeEpisodeService = transcodeEpisodeService;
+        this.publicationService = publicationService;
         this.episodeResultMapper = episodeResultMapper;
     }
 
     @Override
     @Transactional
     public EpisodeResult execute(String episodeId) {
-        Episode episode = episodeRepository.findById(episodeId)
+        Episode episode = episodeRepository.lockById(episodeId)
                 .orElseThrow(() -> new CustomException(ErrorCode.EPISODE_NOT_FOUND));
+
+        if (publicationService.queue(episode.getId(), true, episode.getRawFileKey(), episode.getMasterPlaylistKey())) {
+            if (episode.getMasterPlaylistKey() == null) {
+                episode = episodeRepository.save(episode.toBuilder().status(VideoStatus.PROCESSING).build());
+            }
+            return episodeResultMapper.toResult(episode);
+        }
 
         if (episode.getStatus() == VideoStatus.PROCESSING) {
             throw new CustomException(ErrorCode.EPISODE_ALREADY_PROCESSING);
@@ -51,16 +58,6 @@ public class PublishEpisodeService implements PublishEpisodeUseCase {
             return episodeResultMapper.toResult(ready);
         }
 
-        if (episode.getRawFileKey() == null || episode.getRawFileKey().isBlank()) {
-            throw new CustomException(ErrorCode.EPISODE_NO_VIDEO);
-        }
-
-        Episode processing = episodeRepository.save(episode.toBuilder()
-                .status(VideoStatus.PROCESSING)
-                .build());
-
-        transcodeEpisodeService.transcodeAsync(episodeId, episode.getRawFileKey());
-        log.info("Episode publish triggered transcode episodeId={}", episodeId);
-        return episodeResultMapper.toResult(processing);
+        throw new CustomException(ErrorCode.EPISODE_NO_VIDEO);
     }
 }

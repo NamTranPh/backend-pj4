@@ -45,7 +45,7 @@ public class UpdateMovieService implements UpdateMovieUseCase {
     @Override
     @Transactional
     public MovieResult execute(UpdateMovieCommand command) {
-        Movie movie = movieRepository.findById(command.id())
+        Movie movie = movieRepository.lockById(command.id())
                 .orElseThrow(() -> new CustomException(ErrorCode.MOVIE_NOT_FOUND));
 
         Movie.MovieBuilder builder = movie.toBuilder();

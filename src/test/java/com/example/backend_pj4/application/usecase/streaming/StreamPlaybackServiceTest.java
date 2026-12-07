@@ -56,7 +56,7 @@ class StreamPlaybackServiceTest {
 
     private void givenValidTokenFor(String contentIdInToken) {
         when(playbackTokenService.verifyToken(TOKEN))
-                .thenReturn(new PlaybackTokenPayload(contentIdInToken, "MOVIE", "usr_1"));
+                .thenReturn(new PlaybackTokenPayload(contentIdInToken, "MOVIE", "usr_1", null));
         when(movieRepository.findById(anyString()))
                 .thenReturn(Optional.of(Movie.builder().id(CONTENT_ID).masterPlaylistKey(MASTER_KEY).build()));
         when(fileStorageService.getObject(anyString(), anyString()))
@@ -73,10 +73,19 @@ class StreamPlaybackServiceTest {
     }
 
     @Test
+    void renewedPlaybackTokenCanContinueOriginalRevision() {
+        givenValidTokenFor(CONTENT_ID);
+        when(playbackTokenService.resolveRevision(CONTENT_ID, "MOVIE", "revision-a"))
+                .thenReturn("movies/mov_1/a/master.m3u8");
+        service.getSegment(CONTENT_ID, TOKEN, "480p/segment.ts", "revision-a");
+        verify(fileStorageService).getObject("processed", "movies/mov_1/a/480p/segment.ts");
+    }
+
+    @Test
     void tokenHopLeDungNoiDung_thiDocDuocMasterPlaylist() {
         givenValidTokenFor(CONTENT_ID);
 
-        assertThat(service.getMasterPlaylist(CONTENT_ID, TOKEN)).startsWith("#EXTM3U");
+        assertThat(service.getMasterPlaylist(CONTENT_ID, TOKEN, null)).startsWith("#EXTM3U");
         verify(fileStorageService).getObject("processed", MASTER_KEY);
     }
 
@@ -84,7 +93,7 @@ class StreamPlaybackServiceTest {
     void tokenCuaNoiDungKHAC_thiTuChoi() {
         givenValidTokenFor("mov_KHAC");   // token hợp lệ, nhưng phát hành cho phim khác
 
-        assertThat(errorOf(() -> service.getMasterPlaylist(CONTENT_ID, TOKEN)))
+        assertThat(errorOf(() -> service.getMasterPlaylist(CONTENT_ID, TOKEN, null)))
                 .as("không đối chiếu thì một token phim miễn phí mở được mọi phim trả phí")
                 .isEqualTo(ErrorCode.PLAYBACK_TOKEN_INVALID);
     }
@@ -93,7 +102,7 @@ class StreamPlaybackServiceTest {
     void segmentPathCoDauChamChamDoi_thiChanTruocKhiChamStorage() {
         givenValidTokenFor(CONTENT_ID);
 
-        assertThat(errorOf(() -> service.getSegment(CONTENT_ID, TOKEN, "../../other/secret.ts")))
+        assertThat(errorOf(() -> service.getSegment(CONTENT_ID, TOKEN, "../../other/secret.ts", null)))
                 .isEqualTo(ErrorCode.PLAYBACK_TOKEN_INVALID);
 
         verify(fileStorageService, never()).getObject(anyString(), anyString());
@@ -103,7 +112,7 @@ class StreamPlaybackServiceTest {
     void segmentPathTuyetDoi_cungBiChan() {
         givenValidTokenFor(CONTENT_ID);
 
-        assertThat(errorOf(() -> service.getSegment(CONTENT_ID, TOKEN, "/etc/passwd")))
+        assertThat(errorOf(() -> service.getSegment(CONTENT_ID, TOKEN, "/etc/passwd", null)))
                 .isEqualTo(ErrorCode.PLAYBACK_TOKEN_INVALID);
     }
 
@@ -111,7 +120,7 @@ class StreamPlaybackServiceTest {
     void segmentHopLe_duocGhepVaoDUNGThuMucCuaNoiDung() {
         givenValidTokenFor(CONTENT_ID);
 
-        service.getSegment(CONTENT_ID, TOKEN, "720p/seg_001.ts");
+        service.getSegment(CONTENT_ID, TOKEN, "720p/seg_001.ts", null);
 
         verify(fileStorageService).getObject(eq("processed"), eq("movies/mov_1/hls/720p/seg_001.ts"));
     }
@@ -119,10 +128,10 @@ class StreamPlaybackServiceTest {
     @Test
     void phimDaXoa_traMOVIE_NOT_FOUND() {
         when(playbackTokenService.verifyToken(TOKEN))
-                .thenReturn(new PlaybackTokenPayload(CONTENT_ID, "MOVIE", "usr_1"));
+                .thenReturn(new PlaybackTokenPayload(CONTENT_ID, "MOVIE", "usr_1", null));
         when(movieRepository.findById(anyString())).thenReturn(Optional.empty());
 
-        assertThat(errorOf(() -> service.getMasterPlaylist(CONTENT_ID, TOKEN)))
+        assertThat(errorOf(() -> service.getMasterPlaylist(CONTENT_ID, TOKEN, null)))
                 .isEqualTo(ErrorCode.MOVIE_NOT_FOUND);
     }
 }

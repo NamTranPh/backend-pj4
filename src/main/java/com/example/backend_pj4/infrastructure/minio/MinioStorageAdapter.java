@@ -6,15 +6,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Component;
 
 import com.example.backend_pj4.application.port.out.FileStorageService;
 import com.example.backend_pj4.infrastructure.config.properties.MinioProperties;
+
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
-
 import io.minio.BucketExistsArgs;
 import io.minio.CreateMultipartUploadResponse;
 import io.minio.GetObjectArgs;
@@ -26,6 +27,8 @@ import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.Result;
 import io.minio.SetBucketPolicyArgs;
+import io.minio.StatObjectArgs;
+import io.minio.errors.ErrorResponseException;
 import io.minio.http.Method;
 import io.minio.messages.Item;
 import io.minio.messages.Part;
@@ -94,6 +97,43 @@ public class MinioStorageAdapter implements FileStorageService {
                     .build());
         } catch (Exception e) {
             throw new RuntimeException("Failed to generate presigned GET URL", e);
+        }
+    }
+
+    @Override
+    public String getPresignedPreviewUrl(String bucket, String objectKey, int expirySeconds, String contentType) {
+        try {
+            // Object raw được upload với Content-Type application/octet-stream, nên phải ghi đè
+            // response-content-type thì thẻ <video> mới nhận diện được định dạng.
+            Map<String, String> responseParams = new HashMap<>();
+            responseParams.put("response-content-type", contentType);
+            responseParams.put("response-content-disposition", "inline");
+
+            return minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+                    .method(Method.GET)
+                    .bucket(bucket)
+                    .object(objectKey)
+                    .expiry(expirySeconds, TimeUnit.SECONDS)
+                    .extraQueryParams(responseParams)
+                    .build());
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to generate presigned preview URL", e);
+        }
+    }
+
+    @Override
+    public Optional<ObjectInfo> inspectObject(String bucket, String key) {
+        try {
+            var stat = minioClient.statObject(StatObjectArgs.builder()
+                    .bucket(bucket).object(key).build());
+            return Optional.of(new ObjectInfo(stat.size(), stat.lastModified().toInstant()));
+        } catch (ErrorResponseException e) {
+            if ("NotFound".equals(e.errorResponse().code()) || "NoSuchKey".equals(e.errorResponse().code()) || "NoSuchObject".equals(e.errorResponse().code())) {
+                return Optional.empty();
+            }
+            throw new IllegalStateException("Cannot inspect video object", e);
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot inspect video object", e);
         }
     }
 

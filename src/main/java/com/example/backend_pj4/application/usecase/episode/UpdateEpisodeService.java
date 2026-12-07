@@ -27,7 +27,7 @@ public class UpdateEpisodeService implements UpdateEpisodeUseCase {
     @Override
     @Transactional
     public EpisodeResult execute(UpdateEpisodeCommand command) {
-        Episode episode = episodeRepository.findById(command.id())
+        Episode episode = episodeRepository.lockById(command.id())
                 .orElseThrow(() -> new CustomException(ErrorCode.EPISODE_NOT_FOUND));
 
         if (!episode.getMovieId().equals(command.movieId())) {

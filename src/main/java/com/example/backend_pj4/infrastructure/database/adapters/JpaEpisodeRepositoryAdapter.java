@@ -40,6 +40,11 @@ public class JpaEpisodeRepositoryAdapter implements EpisodeRepository {
     }
 
     @Override
+    public Optional<Episode> lockById(String id) {
+        return episodeJpaRepository.lockById(id).map(episodePersistenceMapper::toDomain);
+    }
+
+    @Override
     public List<Episode> findByIds(Collection<String> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();

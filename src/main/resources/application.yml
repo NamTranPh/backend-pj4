@@ -12,7 +12,7 @@ spring:
       enabled: always
 
   flyway:
-    enabled: false # Dùng tạo bảng bằng flyway đọc file resources/database/migration/ .sql tạo csdl chưa dùng
+    enabled: false # Tắt. Khi bật: dùng db/migration (V1 baseline + V2...) và chuyển ddl-auto sang validate
 
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:movie_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
@@ -109,6 +109,9 @@ auth:
 # Thiếu section này thì @ConfigurationProperties(prefix = "app.payos") và "app.playback" không
 # nhận được gì từ .env: biến PAYOS_CLIENT_ID chỉ map được tới payos.client-id, thiếu tiền tố "app.".
 app:
+  publication:
+    poll-ms: ${VIDEO_PUBLICATION_POLL_MS:5000}
+    worker-lease: ${VIDEO_PUBLICATION_WORKER_LEASE:5m}
   payos:
     client-id: ${PAYOS_CLIENT_ID:}
     api-key: ${PAYOS_API_KEY:}
@@ -128,6 +131,7 @@ app:
     featured-movies-ttl: ${FEATURED_MOVIES_CACHE_TTL:60s}
     like-flush-interval-ms: ${LIKE_FLUSH_INTERVAL_MS:300000}
   playback:
+    raw-preview-ttl-seconds: ${RAW_PREVIEW_TTL_SECONDS:900}
     # Để rỗng chứ không đặt giá trị giả: rỗng thì ConfigurationWarningLogger báo ngay,
     # còn giá trị giả sẽ ký token bằng khoá ai cũng đoán được.
     token-secret: ${PLAYBACK_TOKEN_SECRET:}

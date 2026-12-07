@@ -43,8 +43,8 @@ public class StreamPlaybackService implements StreamPlaybackUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public String getMasterPlaylist(String contentId, String playbackToken) {
-        String masterKey = resolveMasterPlaylistKey(contentId, playbackToken);
+    public String getMasterPlaylist(String contentId, String playbackToken, String revision) {
+        String masterKey = resolveMasterPlaylistKey(contentId, playbackToken, revision);
 
         try (InputStream is = openProcessed(masterKey)) {
             return new String(is.readAllBytes(), StandardCharsets.UTF_8);
@@ -55,14 +55,14 @@ public class StreamPlaybackService implements StreamPlaybackUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public InputStream getSegment(String contentId, String playbackToken, String segmentPath) {
+    public InputStream getSegment(String contentId, String playbackToken, String segmentPath, String revision) {
         // Kiểm trước khi chạm tới storage: segmentPath đến thẳng từ URL, "../" sẽ đọc được
         // object ngoài thư mục của nội dung này.
         if (segmentPath.contains("..") || segmentPath.startsWith("/")) {
             throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
         }
 
-        String masterKey = resolveMasterPlaylistKey(contentId, playbackToken);
+        String masterKey = resolveMasterPlaylistKey(contentId, playbackToken, revision);
         int lastSlash = masterKey.lastIndexOf('/');
         String baseDir = lastSlash >= 0 ? masterKey.substring(0, lastSlash + 1) : "";
 
@@ -72,22 +72,27 @@ public class StreamPlaybackService implements StreamPlaybackUseCase {
     /**
      * Xác thực token rồi tra khoá object để đọc master playlist. Nếu token không hợp lệ, ném ra ngoại lệ.
      */
-    private String resolveMasterPlaylistKey(String contentId, String playbackToken) {
+    private String resolveMasterPlaylistKey(String contentId, String playbackToken, String revision) {
         PlaybackTokenPayload payload = playbackTokenService.verifyToken(playbackToken);
         if (!payload.contentId().equals(contentId)) {
             throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
         }
         // TODO: Sau này cân nhắc kiểm tra thêm payload.userId để tránh việc token bị lộ cho người khác dùng.
 
+        String currentKey;
         if ("MOVIE".equals(payload.contentType())) {
-            return movieRepository.findById(contentId)
+            currentKey = movieRepository.findById(contentId)
                     .orElseThrow(() -> new CustomException(ErrorCode.MOVIE_NOT_FOUND))
                     .getMasterPlaylistKey();
-        }
-
-        return episodeRepository.findById(contentId)
+        } else {
+            currentKey = episodeRepository.findById(contentId)
                 .orElseThrow(() -> new CustomException(ErrorCode.EPISODE_NOT_FOUND))
                 .getMasterPlaylistKey();
+        }
+        if (revision != null) {
+            return playbackTokenService.resolveRevision(contentId, payload.contentType(), revision);
+        }
+        return payload.masterPlaylistKey() == null ? currentKey : payload.masterPlaylistKey();
     }
 
     private InputStream openProcessed(String objectKey) {

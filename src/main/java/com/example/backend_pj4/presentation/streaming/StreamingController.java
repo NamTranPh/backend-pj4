@@ -42,28 +42,30 @@ public class StreamingController {
     @GetMapping("/{contentId}/master.m3u8")
     public ResponseEntity<String> masterPlaylist(
             @PathVariable String contentId,
+            @RequestParam(required = false) String revision,
             @RequestParam String token
     ) {
         String playbackToken = sanitizeToken(token);
-        String playlist = streamPlaybackUseCase.getMasterPlaylist(contentId, playbackToken);
+        String playlist = streamPlaybackUseCase.getMasterPlaylist(contentId, playbackToken, revision);
 
         return ResponseEntity.ok()
                 .contentType(HLS_MEDIA_TYPE)
                 .header(HttpHeaders.CACHE_CONTROL, "no-cache")
-                .body(rewritePlaylistUrls(playlist, contentId, playbackToken, ""));
+                .body(rewritePlaylistUrls(playlist, contentId, playbackToken, "", revision));
     }
 
     @Operation(summary = "Proxy HLS segment hoặc variant playlist.")
     @GetMapping("/{contentId}/segments/**")
     public ResponseEntity<InputStreamResource> segment(
             @PathVariable String contentId,
+            @RequestParam(required = false) String revision,
             @RequestParam String token,
             HttpServletRequest request
     ) {
         String playbackToken = sanitizeToken(token);
         String segmentPath = extractSegmentPath(request);
 
-        InputStream is = streamPlaybackUseCase.getSegment(contentId, playbackToken, segmentPath);
+        InputStream is = streamPlaybackUseCase.getSegment(contentId, playbackToken, segmentPath, revision);
 
         if (!segmentPath.endsWith(".m3u8")) {
             return ResponseEntity.ok()
@@ -75,7 +77,7 @@ public class StreamingController {
         // Variant playlist cũng chứa URL tương đối, phải viết lại y như master.
         int prefixSlash = segmentPath.lastIndexOf('/');
         String prefix = prefixSlash >= 0 ? segmentPath.substring(0, prefixSlash + 1) : "";
-        String rewritten = rewritePlaylistUrls(readAll(is), contentId, playbackToken, prefix);
+        String rewritten = rewritePlaylistUrls(readAll(is), contentId, playbackToken, prefix, revision);
 
         return ResponseEntity.ok()
                 .contentType(HLS_MEDIA_TYPE)
@@ -104,7 +106,7 @@ public class StreamingController {
         }
     }
 
-    private String rewritePlaylistUrls(String content, String contentId, String token, String segmentPrefix) {
+    private String rewritePlaylistUrls(String content, String contentId, String token, String segmentPrefix, String revision) {
         StringBuilder result = new StringBuilder();
         for (String line : content.split("\n")) {
             if (!line.startsWith("#") && !line.isBlank()) {
@@ -114,6 +116,7 @@ public class StreamingController {
                         .append(segmentPrefix)
                         .append(line.trim())
                         .append("?token=").append(token);
+                if (revision != null) result.append("&revision=").append(revision);
             } else {
                 result.append(line);
             }

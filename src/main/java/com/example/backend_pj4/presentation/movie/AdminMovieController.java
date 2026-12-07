@@ -22,10 +22,12 @@ import org.springframework.web.multipart.MultipartFile;
 import com.example.backend_pj4.application.command.movie.CreateMovieCommand;
 import com.example.backend_pj4.application.command.movie.UpdateMovieCommand;
 import com.example.backend_pj4.application.dto.media.MediaUploadResult;
+import com.example.backend_pj4.application.dto.movie.AdminPreviewResult;
 import com.example.backend_pj4.application.dto.movie.MovieDetailResult;
 import com.example.backend_pj4.application.dto.movie.MovieResult;
 import com.example.backend_pj4.application.port.in.movie.CreateMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.DeleteMovieUseCase;
+import com.example.backend_pj4.application.port.in.movie.GetAdminPreviewUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetMovieByIdUseCase;
 import com.example.backend_pj4.application.port.in.movie.ListMoviesQuery;
 import com.example.backend_pj4.application.port.in.movie.PublishMovieUseCase;
@@ -61,6 +63,7 @@ public class AdminMovieController {
         private final RestoreMovieUseCase restoreMovieUseCase;
         private final UploadMoviePreviewImageUseCase uploadMoviePreviewImageUseCase;
         private final PublishMovieUseCase publishMovieUseCase;
+        private final GetAdminPreviewUseCase getAdminPreviewUseCase;
 
         public AdminMovieController(
                         CreateMovieUseCase createMovieUseCase,
@@ -70,7 +73,8 @@ public class AdminMovieController {
                         DeleteMovieUseCase deleteMovieUseCase,
                         RestoreMovieUseCase restoreMovieUseCase,
                         UploadMoviePreviewImageUseCase uploadMoviePreviewImageUseCase,
-                        PublishMovieUseCase publishMovieUseCase) {
+                        PublishMovieUseCase publishMovieUseCase,
+                        GetAdminPreviewUseCase getAdminPreviewUseCase) {
                 this.createMovieUseCase = createMovieUseCase;
                 this.updateMovieUseCase = updateMovieUseCase;
                 this.getMovieByIdUseCase = getMovieByIdUseCase;
@@ -79,6 +83,7 @@ public class AdminMovieController {
                 this.restoreMovieUseCase = restoreMovieUseCase;
                 this.uploadMoviePreviewImageUseCase = uploadMoviePreviewImageUseCase;
                 this.publishMovieUseCase = publishMovieUseCase;
+                this.getAdminPreviewUseCase = getAdminPreviewUseCase;
         }
 
         @Operation(summary = "Upload ảnh Poster cho phim. Quyền truy cập: ADMIN.")
@@ -168,6 +173,14 @@ public class AdminMovieController {
         @GetMapping("/{slug}")
         public ResponseEntity<MovieDetailResult> getBySlug(@PathVariable String slug) {
                 return ResponseEntity.ok(getMovieByIdUseCase.execute(slug));
+        }
+
+        @Operation(summary = "Xem trước video phim cho quản trị viên (RAW trước transcode, HLS sau transcode). Quyền truy cập: ADMIN.")
+        @GetMapping("/{id}/preview")
+        public ResponseEntity<AdminPreviewResult> preview(
+                        @PathVariable String id,
+                        @AuthResultUser UserDetails userDetails) {
+                return ResponseEntity.ok(getAdminPreviewUseCase.previewMovie(id, userDetails.getUsername()));
         }
 
         @Operation(summary = "Lấy danh sách tất cả phim (bao gồm nháp/ẩn) cho quản trị viên. Quyền truy cập: ADMIN.")

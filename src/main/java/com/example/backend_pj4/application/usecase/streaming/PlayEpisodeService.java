@@ -68,8 +68,9 @@ public class PlayEpisodeService implements PlayEpisodeUseCase {
                 .map(h -> Boolean.TRUE.equals(h.getIsCompleted()) ? 0 : h.getLastPosition())
                 .orElse(0);
 
-        String token = playbackTokenService.issueToken(episode.getId(), "EPISODE", userId);
-        String playbackUrl = "/api/v1/stream/" + episode.getId() + "/master.m3u8?token=" + token;
+        String token = playbackTokenService.issueToken(episode.getId(), "EPISODE", userId, episode.getMasterPlaylistKey());
+        String revision = playbackTokenService.issueRevision(episode.getId(), "EPISODE", episode.getMasterPlaylistKey());
+        String playbackUrl = "/api/v1/stream/" + episode.getId() + "/master.m3u8?token=" + token + "&revision=" + revision;
 
         return new PlayContentResult(episode.getId(), "EPISODE", playbackUrl, token, resumePosition);
     }

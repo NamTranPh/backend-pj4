@@ -2,32 +2,33 @@ package com.example.backend_pj4.application.usecase.movie;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.backend_pj4.application.command.movie.StartUploadCommand;
-import com.example.backend_pj4.common.constants.UploadConstants;
 import com.example.backend_pj4.application.dto.movie.UploadSessionResult;
 import com.example.backend_pj4.application.port.in.movie.StartUploadUseCase;
 import com.example.backend_pj4.application.port.out.FileStorageService;
 import com.example.backend_pj4.common.constants.ErrorCode;
+import com.example.backend_pj4.common.constants.UploadConstants;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.UploadSession;
 import com.example.backend_pj4.domain.repository.UploadSessionRepository;
+import com.example.backend_pj4.infrastructure.config.properties.MinioProperties;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class StartUploadService implements StartUploadUseCase {
 
-    private static final String BUCKET = "movie-raw";
+    private final MinioProperties storageProperties;
     private final UploadSessionRepository uploadSessionRepository;
     private final FileStorageService fileStorageService;
-
-    public StartUploadService(UploadSessionRepository uploadSessionRepository, FileStorageService fileStorageService) {
-        this.uploadSessionRepository = uploadSessionRepository;
-        this.fileStorageService = fileStorageService;
-    }
 
     @Override
     @Transactional
@@ -36,8 +37,11 @@ public class StartUploadService implements StartUploadUseCase {
             throw new CustomException(ErrorCode.UPLOAD_INVALID_FILE_SIZE);
         }
 
-        String rawFileKey = command.targetType() + "s/" + command.targetId() + "/raw/" + UUID.randomUUID() + ".mp4";
-        String uploadId = fileStorageService.initiateMultipartUpload(BUCKET, rawFileKey);
+        String name = command.fileName().toLowerCase(Locale.ROOT);
+        String suffix = List.of(".mp4", ".webm", ".mov", ".mkv").stream()
+                .filter(name::endsWith).findFirst().orElse(".bin");
+        String rawFileKey = command.targetType() + "s/" + command.targetId() + "/raw/" + UUID.randomUUID() + suffix;
+        String uploadId = fileStorageService.initiateMultipartUpload(storageProperties.getBucketRaw(), rawFileKey);
 
         UploadSession session = UploadSession.builder()
                 .targetId(command.targetId())
@@ -55,7 +59,7 @@ public class StartUploadService implements StartUploadUseCase {
 
         return new UploadSessionResult(
                 saved.getId(), saved.getTargetId(), saved.getUploadId(),
-                saved.getRawFileKey(), BUCKET, saved.getFileSizeBytes(),
+                saved.getRawFileKey(), storageProperties.getBucketRaw(), saved.getFileSizeBytes(),
                 saved.getFileName(), UploadConstants.PART_SIZE_BYTES,
                 saved.getStatus(), Collections.emptyList(),
                 saved.getExpiresAt(), saved.getCreatedAt()

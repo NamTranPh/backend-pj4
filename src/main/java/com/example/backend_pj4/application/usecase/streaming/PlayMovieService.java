@@ -65,8 +65,9 @@ public class PlayMovieService implements PlayMovieUseCase {
                 .map(h -> Boolean.TRUE.equals(h.getIsCompleted()) ? 0 : h.getLastPosition())
                 .orElse(0);
 
-        String token = playbackTokenService.issueToken(movie.getId(), "MOVIE", userId);
-        String playbackUrl = "/api/v1/stream/" + movie.getId() + "/master.m3u8?token=" + token;
+        String token = playbackTokenService.issueToken(movie.getId(), "MOVIE", userId, movie.getMasterPlaylistKey());
+        String revision = playbackTokenService.issueRevision(movie.getId(), "MOVIE", movie.getMasterPlaylistKey());
+        String playbackUrl = "/api/v1/stream/" + movie.getId() + "/master.m3u8?token=" + token + "&revision=" + revision;
 
         return new PlayContentResult(movie.getId(), "MOVIE", playbackUrl, token, resumePosition);
     }

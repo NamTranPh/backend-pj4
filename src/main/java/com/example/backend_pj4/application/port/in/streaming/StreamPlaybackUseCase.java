@@ -15,12 +15,12 @@ import java.io.InputStream;
 public interface StreamPlaybackUseCase {
 
     /** Nội dung master playlist dạng text, chưa viết lại URL. */
-    String getMasterPlaylist(String contentId, String playbackToken);
+    String getMasterPlaylist(String contentId, String playbackToken, String revision);
 
     /**
      * Segment hoặc variant playlist. Caller có trách nhiệm đóng stream.
      *
      * @param segmentPath đường dẫn tương đối lấy từ URL — được kiểm path traversal tại đây
      */
-    InputStream getSegment(String contentId, String playbackToken, String segmentPath);
+    InputStream getSegment(String contentId, String playbackToken, String segmentPath, String revision);
 }
