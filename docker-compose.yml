@@ -24,8 +24,8 @@ services:
       # MinIO: trong container gọi qua tên service "minio:9000".
       # MINIO_PUBLIC_ENDPOINT giữ nguyên localhost:9000 (URL cho trình duyệt) -> lấy từ .env
       MINIO_ENDPOINT: http://minio:9000
-      FFMPEG_PATH: /usr/bin/ffmpeg
-      FFPROBE_PATH: /usr/bin/ffprobe
+      TRANSCODE_FFMPEG_PATH: /usr/bin/ffmpeg
+      TRANSCODE_FFPROBE_PATH: /usr/bin/ffprobe
 
     ports:
       - "3004:3004"

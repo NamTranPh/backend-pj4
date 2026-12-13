@@ -112,6 +112,16 @@ app:
   publication:
     poll-ms: ${VIDEO_PUBLICATION_POLL_MS:5000}
     worker-lease: ${VIDEO_PUBLICATION_WORKER_LEASE:5m}
+  transcode:
+    # auto: thử NVENC (NVIDIA) -> AMF (AMD) -> libx264. Có thể ép: nvenc | amf | libx264.
+    ffmpeg-path: ${TRANSCODE_FFMPEG_PATH:ffmpeg}
+    ffprobe-path: ${TRANSCODE_FFPROBE_PATH:ffprobe}
+    encoder: ${TRANSCODE_ENCODER:auto}
+    nvenc-preset: ${TRANSCODE_NVENC_PRESET:p4}
+    nvenc-cq: ${TRANSCODE_NVENC_CQ:21}
+    libx264-preset: ${TRANSCODE_LIBX264_PRESET:veryfast}
+    parallelism: ${TRANSCODE_PARALLELISM:3}
+    variant-threads: ${TRANSCODE_VARIANT_THREADS:4}
   payos:
     client-id: ${PAYOS_CLIENT_ID:}
     api-key: ${PAYOS_API_KEY:}
