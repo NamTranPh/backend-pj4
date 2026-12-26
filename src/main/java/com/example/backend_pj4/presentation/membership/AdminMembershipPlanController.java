@@ -2,6 +2,7 @@ package com.example.backend_pj4.presentation.membership;
 
 
 import org.springframework.http.HttpStatus;
+import org.springdoc.core.annotations.ParameterObject;
 import com.example.backend_pj4.common.pagination.PageResult;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,7 +24,7 @@ import com.example.backend_pj4.application.port.in.membership.GetMembershipPlanU
 import com.example.backend_pj4.application.port.in.membership.ListMembershipPlansQuery;
 import com.example.backend_pj4.domain.repository.filter.MembershipPlanFilter;
 import com.example.backend_pj4.application.port.in.membership.UpdateMembershipPlanUseCase;
-import com.example.backend_pj4.presentation.common.request.PageQueryParamDto;
+import com.example.backend_pj4.presentation.membership.request.RequestAdminMembershipPlanDto;
 import com.example.backend_pj4.presentation.common.request.PageableFactory;
 
 import com.example.backend_pj4.common.annotation.AuthRequired;
@@ -105,10 +106,9 @@ public class AdminMembershipPlanController {
 
     @Operation(summary = "Lấy danh sách tất cả gói membership. Quyền truy cập: ADMIN.")
     @GetMapping
-    public PageResult<MembershipPlanResult> list(@ModelAttribute PageQueryParamDto params) {
-        // activeOnly = false: admin thấy cả gói đã tắt
+    public PageResult<MembershipPlanResult> list(@ParameterObject @ModelAttribute RequestAdminMembershipPlanDto params) {
         return listMembershipPlansQuery.execute(
-                new MembershipPlanFilter(params.search(), false),
+                new MembershipPlanFilter(params.search(), params.getIsActive()),
                 PageableFactory.create(params,
                         ListMembershipPlansQuery.SORTABLE, ListMembershipPlansQuery.DEFAULT_SORT));
     }

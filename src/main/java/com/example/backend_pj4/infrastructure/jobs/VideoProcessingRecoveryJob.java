@@ -32,7 +32,8 @@ public class VideoProcessingRecoveryJob {
      * (thường do server restart hoặc FFmpeg process bị crash ngang lúc @Async đang chạy).
      * Chuyển trạng thái về FAILED để Admin có thể kiểm tra và chủ động bấm "Xuất bản" lại.
      */
-    @Scheduled(fixedDelay = 900000, initialDelay = 60000)
+    @Scheduled(fixedDelayString = "${app.jobs.video-processing-recovery-delay-ms}",
+            initialDelayString = "${app.jobs.video-processing-recovery-initial-delay-ms}")
     @Transactional
     public void recoverStuckProcessingVideos() {
         LocalDateTime threshold = LocalDateTime.now().minusMinutes(45);

@@ -24,6 +24,8 @@ import com.example.backend_pj4.infrastructure.database.specifications.MovieSpeci
 
 @Repository
 public class JpaMovieRepositoryAdapter implements MovieRepository {
+    @Override
+    public int incrementViewCount(String id) { return movieJpaRepository.incrementViewCount(id); }
 
     private final MovieJpaRepository movieJpaRepository;
     private final MoviePersistenceMapper moviePersistenceMapper;

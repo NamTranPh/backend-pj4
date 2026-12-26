@@ -36,7 +36,8 @@ build/
 .env
 *.env
 
-/plan
+docs/
+plan/
 
 .agents/
 CLAUDE.md

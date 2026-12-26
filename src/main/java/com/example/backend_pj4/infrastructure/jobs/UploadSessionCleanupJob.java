@@ -20,7 +20,7 @@ public class UploadSessionCleanupJob {
     private final UploadSessionRepository uploadSessionRepository;
     private final CancelUploadUseCase cancel;
 
-    @Scheduled(cron = "0 0 2 * * *")
+    @Scheduled(cron = "${app.jobs.upload-session-cleanup-cron}")
     public void cleanupExpiredUploadSessions() {
         List<UploadSession> expired = uploadSessionRepository.findExpired();
         if (expired.isEmpty()) return;

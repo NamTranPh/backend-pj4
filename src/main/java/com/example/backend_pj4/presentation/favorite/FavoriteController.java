@@ -49,7 +49,7 @@ public class FavoriteController {
         this.listFavoriteMoviesQuery = listFavoriteMoviesQuery;
     }
 
-    @Operation(summary = "Thêm phim vào danh sách yêu thích.")
+    @Operation(summary = "Thêm phim vào danh sách yêu thích. Quyền truy cập: Người dùng đã đăng nhập.")
     @PostMapping("/{movieSlug}")
     public ResponseEntity<Void> add(
             @PathVariable String movieSlug,
@@ -60,7 +60,7 @@ public class FavoriteController {
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    @Operation(summary = "Xóa phim khỏi danh sách yêu thích.")
+    @Operation(summary = "Xóa phim khỏi danh sách yêu thích. Quyền truy cập: Người dùng đã đăng nhập.")
     @DeleteMapping("/{movieSlug}")
     public ResponseEntity<Void> remove(
             @PathVariable String movieSlug,
@@ -71,7 +71,7 @@ public class FavoriteController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Lấy danh sách phim yêu thích.")
+    @Operation(summary = "Lấy danh sách phim yêu thích. Quyền truy cập: Người dùng đã đăng nhập.")
     @GetMapping
     public PageResult<FavoriteMovieResult> list(
             @AuthResultUser UserDetails userDetails,

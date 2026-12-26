@@ -57,7 +57,7 @@ public class PaymentController {
         this.cancelMyPaymentOrderUseCase = cancelMyPaymentOrderUseCase;
     }
 
-    @Operation(summary = "Tạo đơn thanh toán PayOS.")
+    @Operation(summary = "Tạo đơn thanh toán PayOS. Quyền truy cập: Người dùng đã đăng nhập.")
     @AuthRequired
     @PostMapping("/create-order")
     public ResponseEntity<PaymentOrderResult> createOrder(
@@ -69,7 +69,7 @@ public class PaymentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
-    @Operation(summary = "Người dùng chủ động hủy đơn thanh toán đang chờ.")
+    @Operation(summary = "Người dùng chủ động hủy đơn thanh toán đang chờ. Quyền truy cập: Người dùng đã đăng nhập.")
     @AuthRequired
     @PostMapping("/{transactionCode}/cancel")
     public ResponseEntity<PaymentOrderResult> cancelOrder(
@@ -81,7 +81,7 @@ public class PaymentController {
         return ResponseEntity.ok(result);
     }
 
-    @Operation(summary = "PayOS webhook callback.")
+    @Operation(summary = "Tiếp nhận webhook cập nhật trạng thái thanh toán từ PayOS. Quyền truy cập: PayOS (xác thực chữ ký webhook).")
     @IgnoreResponseWrapping
     @PostMapping("/payos/webhook")
     public ResponseEntity<Map<String, Object>> payosWebhook(@RequestBody String body) {
@@ -89,7 +89,7 @@ public class PaymentController {
         return ResponseEntity.ok(Map.of("success", true, "message", "Webhook received"));
     }
 
-    @Operation(summary = "Kiểm tra trạng thái thanh toán.")
+    @Operation(summary = "Kiểm tra trạng thái thanh toán. Quyền truy cập: Người dùng đã đăng nhập.")
     @AuthRequired
     @GetMapping("/{transactionCode}/status")
     public PaymentOrderResult getStatus(

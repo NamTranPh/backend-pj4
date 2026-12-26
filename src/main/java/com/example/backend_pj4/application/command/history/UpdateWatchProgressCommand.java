@@ -5,6 +5,7 @@ public record UpdateWatchProgressCommand(
         String movieId,
         String episodeId,
         Integer positionSeconds,
-        Integer durationSeconds
+        Integer durationSeconds,
+        String playbackSessionId
 ) {
 }

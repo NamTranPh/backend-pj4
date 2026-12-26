@@ -39,7 +39,7 @@ public class JpaMembershipPlanRepositoryAdapter implements MembershipPlanReposit
     @Override
     public PageResult<MembershipPlan> find(MembershipPlanFilter filter, PageQuery query) {
         return PageableMapper.toPageResult(
-                membershipPlanJpaRepository.search(filter.q(), filter.activeOnly(),
+                membershipPlanJpaRepository.search(filter.q(), filter.isActive(),
                         PageableMapper.toPageable(query)),
                 membershipPlanPersistenceMapper::toDomain);
     }

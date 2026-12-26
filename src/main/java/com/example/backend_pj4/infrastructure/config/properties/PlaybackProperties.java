@@ -19,4 +19,6 @@ public class PlaybackProperties {
 
     private int tokenTtlSeconds;
     private int rawPreviewTtlSeconds;
+    private int viewThresholdSeconds;
+    private java.time.Duration sessionTtl;
 }

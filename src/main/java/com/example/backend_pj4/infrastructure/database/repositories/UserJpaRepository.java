@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.backend_pj4.infrastructure.database.entities.UserJpaEntity;
 
 public interface UserJpaRepository extends JpaRepository<UserJpaEntity, String> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserJpaEntity u where u.id = :id")
+    Optional<UserJpaEntity> findByIdForUpdate(@Param("id") String id);
 
     Optional<UserJpaEntity> findByEmailIgnoreCase(String email);
 

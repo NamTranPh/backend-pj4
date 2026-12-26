@@ -16,6 +16,9 @@ import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import com.example.backend_pj4.infrastructure.database.entities.EpisodeJpaEntity;
 
 public interface EpisodeJpaRepository extends JpaRepository<EpisodeJpaEntity, String> {
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update EpisodeJpaEntity e set e.viewCount = coalesce(e.viewCount, 0) + 1 where e.id = :id and e.deletedAt is null")
+    int incrementViewCount(@Param("id") String id);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from EpisodeJpaEntity e where e.id = :id")
     Optional<EpisodeJpaEntity> lockById(@Param("id") String id);

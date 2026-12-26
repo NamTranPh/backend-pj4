@@ -27,7 +27,7 @@ public class PublicMembershipPlanController {
         this.listMembershipPlansQuery = listMembershipPlansQuery;
     }
 
-    @Operation(summary = "Lấy danh sách gói membership đang hoạt động. Truy cập công khai.")
+    @Operation(summary = "Lấy danh sách gói membership đang hoạt động. Quyền truy cập: Public (Công khai).")
     @GetMapping
     public PageResult<MembershipPlanResult> listActivePlans(@ModelAttribute PageQueryParamDto params) {
         return listMembershipPlansQuery.execute(

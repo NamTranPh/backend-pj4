@@ -54,7 +54,7 @@ public class AdminRefundController {
         this.cancelRefundUseCase = cancelRefundUseCase;
     }
 
-    @Operation(summary = "Lấy danh sách yêu cầu hoàn tiền (Phân trang + Lọc đa tiêu chí). Quyền: ADMIN.")
+    @Operation(summary = "Lấy danh sách yêu cầu hoàn tiền (phân trang và lọc đa tiêu chí). Quyền truy cập: ADMIN.")
     @GetMapping
     public PageResult<PaymentRefundResult> list(
             @ParameterObject @ModelAttribute RequestAdminRefundDto query
@@ -65,7 +65,7 @@ public class AdminRefundController {
         );
     }
 
-    @Operation(summary = "Tạo phiếu yêu cầu hoàn tiền cho đơn thanh toán. Quyền: ADMIN.")
+    @Operation(summary = "Tạo phiếu yêu cầu hoàn tiền cho đơn thanh toán. Quyền truy cập: ADMIN.")
     @PostMapping("/request")
     public ResponseEntity<PaymentRefundResult> createRequest(
             @Valid @RequestBody CreateRefundRequest request,
@@ -81,7 +81,7 @@ public class AdminRefundController {
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
-    @Operation(summary = "Xác nhận xử lý hoàn tiền thành công (đã chuyển tiền xong, thu hồi VIP). Quyền: ADMIN.")
+    @Operation(summary = "Xác nhận xử lý hoàn tiền thành công (đã chuyển tiền xong, thu hồi VIP). Quyền truy cập: ADMIN.")
     @PostMapping("/{id}/process")
     public ResponseEntity<PaymentRefundResult> processRefund(
             @PathVariable String id,
@@ -98,7 +98,7 @@ public class AdminRefundController {
         return ResponseEntity.ok(result);
     }
 
-    @Operation(summary = "Hủy hoặc từ chối phiếu yêu cầu hoàn tiền. Quyền: ADMIN.")
+    @Operation(summary = "Hủy hoặc từ chối phiếu yêu cầu hoàn tiền. Quyền truy cập: ADMIN.")
     @PostMapping("/{id}/cancel")
     public ResponseEntity<PaymentRefundResult> cancelRefund(
             @PathVariable String id,

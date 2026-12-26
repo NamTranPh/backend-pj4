@@ -109,6 +109,15 @@ auth:
 # Thiếu section này thì @ConfigurationProperties(prefix = "app.payos") và "app.playback" không
 # nhận được gì từ .env: biến PAYOS_CLIENT_ID chỉ map được tới payos.client-id, thiếu tiền tố "app.".
 app:
+  jobs:
+    video-processing-recovery-delay-ms: ${VIDEO_PROCESSING_RECOVERY_DELAY_MS:900000}
+    video-processing-recovery-initial-delay-ms: ${VIDEO_PROCESSING_RECOVERY_INITIAL_DELAY_MS:60000}
+    upload-session-cleanup-cron: ${UPLOAD_SESSION_CLEANUP_CRON:0 0 2 * * *}
+    refresh-token-cleanup-cron: ${REFRESH_TOKEN_CLEANUP_CRON:0 30 2 * * *}
+    otp-cleanup-cron: ${OTP_CLEANUP_CRON:0 0 3 * * *}
+    orphan-media-cleanup-cron: ${ORPHAN_MEDIA_CLEANUP_CRON:0 0 2 * * *}
+  membership:
+    expiry-cron: ${MEMBERSHIP_EXPIRY_CRON:0 5 0 * * *}
   publication:
     poll-ms: ${VIDEO_PUBLICATION_POLL_MS:5000}
     worker-lease: ${VIDEO_PUBLICATION_WORKER_LEASE:5m}
@@ -141,6 +150,8 @@ app:
     featured-movies-ttl: ${FEATURED_MOVIES_CACHE_TTL:60s}
     like-flush-interval-ms: ${LIKE_FLUSH_INTERVAL_MS:300000}
   playback:
+    view-threshold-seconds: ${PLAYBACK_VIEW_THRESHOLD_SECONDS:30}
+    session-ttl: ${PLAYBACK_SESSION_TTL:6h}
     raw-preview-ttl-seconds: ${RAW_PREVIEW_TTL_SECONDS:900}
     # Để rỗng chứ không đặt giá trị giả: rỗng thì ConfigurationWarningLogger báo ngay,
     # còn giá trị giả sẽ ký token bằng khoá ai cũng đoán được.

@@ -11,7 +11,8 @@ import lombok.extern.slf4j.Slf4j;
  * Dọn refresh token đã hết hạn. Rotation sinh một row mới mỗi 15 phút cho mỗi phiên
  * (~96 row/ngày/người dùng); không có job này thì bảng phình vĩnh viễn.
  * <p>
- * Chạy 02:30 để lệch với {@link UploadSessionCleanupJob} (02:00).
+ * Lịch mặc định là 02:30 và được cấu hình qua
+ * {@code app.jobs.refresh-token-cleanup-cron}.
  */
 @Slf4j
 @Component
@@ -23,7 +24,7 @@ public class RefreshTokenCleanupJob {
         this.refreshTokenRepository = refreshTokenRepository;
     }
 
-    @Scheduled(cron = "0 30 2 * * *")
+    @Scheduled(cron = "${app.jobs.refresh-token-cleanup-cron}")
     public void cleanupExpiredRefreshTokens() {
         try {
             int deleted = refreshTokenRepository.deleteExpired();

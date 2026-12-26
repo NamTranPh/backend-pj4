@@ -18,6 +18,8 @@ import com.example.backend_pj4.infrastructure.database.repositories.EpisodeJpaRe
 
 @Repository
 public class JpaEpisodeRepositoryAdapter implements EpisodeRepository {
+    @Override
+    public int incrementViewCount(String id) { return episodeJpaRepository.incrementViewCount(id); }
 
     private final EpisodeJpaRepository episodeJpaRepository;
     private final EpisodePersistenceMapper episodePersistenceMapper;

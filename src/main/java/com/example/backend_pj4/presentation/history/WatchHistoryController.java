@@ -55,7 +55,7 @@ public class WatchHistoryController {
         this.clearWatchHistoryUseCase = clearWatchHistoryUseCase;
     }
 
-    @Operation(summary = "Cập nhật tiến độ xem phim.")
+    @Operation(summary = "Cập nhật tiến độ xem phim. Quyền truy cập: Người dùng đã đăng nhập.")
     @PostMapping("/progress")
     public ResponseEntity<Void> updateProgress(
             @Valid @RequestBody UpdateWatchProgressRequest request,
@@ -67,12 +67,13 @@ public class WatchHistoryController {
                 request.movieId(),
                 request.episodeId(),
                 request.positionSeconds(),
-                request.durationSeconds()
+                request.durationSeconds(),
+                request.playbackSessionId()
         ));
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Danh sách phim đang xem dở.")
+    @Operation(summary = "Danh sách phim đang xem dở. Quyền truy cập: Người dùng đã đăng nhập.")
     @GetMapping("/continue-watching")
     public PageResult<WatchHistoryResult> continueWatching(
             @AuthResultUser UserDetails userDetails,
@@ -84,7 +85,7 @@ public class WatchHistoryController {
                         ListWatchHistoryQuery.SORTABLE, ListWatchHistoryQuery.DEFAULT_SORT));
     }
 
-    @Operation(summary = "Lịch sử xem phim.")
+    @Operation(summary = "Lịch sử xem phim. Quyền truy cập: Người dùng đã đăng nhập.")
     @GetMapping
     public PageResult<WatchHistoryResult> history(
             @AuthResultUser UserDetails userDetails,
@@ -95,7 +96,7 @@ public class WatchHistoryController {
                         ListWatchHistoryQuery.SORTABLE, ListWatchHistoryQuery.DEFAULT_SORT));
     }
 
-    @Operation(summary = "Xoá 1 bản ghi lịch sử xem phim.")
+    @Operation(summary = "Xóa một bản ghi lịch sử xem phim. Quyền truy cập: Người dùng đã đăng nhập.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteById(
             @PathVariable String id,
@@ -105,7 +106,7 @@ public class WatchHistoryController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Xoá toàn bộ lịch sử xem phim của tài khoản.")
+    @Operation(summary = "Xóa toàn bộ lịch sử xem phim của tài khoản. Quyền truy cập: Người dùng đã đăng nhập.")
     @DeleteMapping
     public ResponseEntity<Void> clearAll(
             @AuthResultUser UserDetails userDetails

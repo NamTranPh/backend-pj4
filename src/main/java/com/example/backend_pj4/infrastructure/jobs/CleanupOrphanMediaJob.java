@@ -44,7 +44,7 @@ public class CleanupOrphanMediaJob {
         this.userJpaRepository = userJpaRepository;
     }
 
-    @Scheduled(cron = "0 0 2 * * *")
+    @Scheduled(cron = "${app.jobs.orphan-media-cleanup-cron}")
     public void cleanupOrphanMedia() {
         log.info("Starting scheduled cleanup for orphan media files on MinIO...");
         Instant threshold = Instant.now().minus(24, ChronoUnit.HOURS);

@@ -17,9 +17,9 @@ public interface MembershipPlanJpaRepository extends JpaRepository<MembershipPla
     /** Tìm theo tên gói, kèm lọc chỉ gói đang bật. Tham số null thì bỏ qua điều kiện đó. */
     @Query("SELECT p FROM MembershipPlanJpaEntity p WHERE (:search IS NULL OR :search = '' "
             + "OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) "
-            + "AND (:activeOnly = false OR p.isActive = true)")
+            + "AND (:isActive IS NULL OR p.isActive = :isActive)")
     Page<MembershipPlanJpaEntity> search(@Param("search") String search,
-                                         @Param("activeOnly") boolean activeOnly,
+                                         @Param("isActive") Boolean isActive,
                                          Pageable pageable);
 
     boolean existsByName(String name);

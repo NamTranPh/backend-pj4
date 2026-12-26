@@ -38,7 +38,7 @@ public class StreamingController {
         this.streamPlaybackUseCase = streamPlaybackUseCase;
     }
 
-    @Operation(summary = "Lấy master playlist HLS.")
+    @Operation(summary = "Lấy master playlist HLS. Quyền truy cập: Người xem có playback token hợp lệ.")
     @GetMapping("/{contentId}/master.m3u8")
     public ResponseEntity<String> masterPlaylist(
             @PathVariable String contentId,
@@ -54,7 +54,7 @@ public class StreamingController {
                 .body(rewritePlaylistUrls(playlist, contentId, playbackToken, "", revision));
     }
 
-    @Operation(summary = "Proxy HLS segment hoặc variant playlist.")
+    @Operation(summary = "Proxy HLS segment hoặc variant playlist. Quyền truy cập: Người xem có playback token hợp lệ.")
     @GetMapping("/{contentId}/segments/**")
     public ResponseEntity<InputStreamResource> segment(
             @PathVariable String contentId,

@@ -26,19 +26,22 @@ public class StreamPlaybackService implements StreamPlaybackUseCase {
     private final MovieRepository movieRepository;
     private final EpisodeRepository episodeRepository;
     private final MinioProperties minioProperties;
+    private final com.example.backend_pj4.application.service.PlaybackAccessPolicy access;
 
     public StreamPlaybackService(
             PlaybackTokenService playbackTokenService,
             FileStorageService fileStorageService,
             MovieRepository movieRepository,
             EpisodeRepository episodeRepository,
-            MinioProperties minioProperties
+            MinioProperties minioProperties,
+            com.example.backend_pj4.application.service.PlaybackAccessPolicy access
     ) {
         this.playbackTokenService = playbackTokenService;
         this.fileStorageService = fileStorageService;
         this.movieRepository = movieRepository;
         this.episodeRepository = episodeRepository;
         this.minioProperties = minioProperties;
+        this.access = access;
     }
 
     @Override
@@ -77,18 +80,27 @@ public class StreamPlaybackService implements StreamPlaybackUseCase {
         if (!payload.contentId().equals(contentId)) {
             throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
         }
-        // TODO: Sau này cân nhắc kiểm tra thêm payload.userId để tránh việc token bị lộ cho người khác dùng.
-
+        boolean preview = payload.contentType().endsWith("_PREVIEW");
+        String contentType = preview ? payload.contentType().replace("_PREVIEW", "") : payload.contentType();
         String currentKey;
-        if ("MOVIE".equals(payload.contentType())) {
-            currentKey = movieRepository.findById(contentId)
-                    .orElseThrow(() -> new CustomException(ErrorCode.MOVIE_NOT_FOUND))
-                    .getMasterPlaylistKey();
+        boolean premium;
+        if ("MOVIE".equals(contentType)) {
+            var movie = movieRepository.findById(contentId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.MOVIE_NOT_FOUND));
+            currentKey = movie.getMasterPlaylistKey();
+            premium = Boolean.TRUE.equals(movie.getIsPremium());
+        } else if ("EPISODE".equals(contentType)) {
+            var episode = episodeRepository.findById(contentId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.EPISODE_NOT_FOUND));
+            var movie = movieRepository.findById(episode.getMovieId())
+                    .orElseThrow(() -> new CustomException(ErrorCode.MOVIE_NOT_FOUND));
+            currentKey = episode.getMasterPlaylistKey();
+            premium = Boolean.TRUE.equals(episode.getIsPremium()) || Boolean.TRUE.equals(movie.getIsPremium());
         } else {
-            currentKey = episodeRepository.findById(contentId)
-                .orElseThrow(() -> new CustomException(ErrorCode.EPISODE_NOT_FOUND))
-                .getMasterPlaylistKey();
+            throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
         }
+        access.check(payload.userId(), premium, preview);
+        if (currentKey == null || currentKey.isBlank()) throw new CustomException(ErrorCode.MOVIE_NOT_READY);
         if (revision != null) {
             return playbackTokenService.resolveRevision(contentId, payload.contentType(), revision);
         }

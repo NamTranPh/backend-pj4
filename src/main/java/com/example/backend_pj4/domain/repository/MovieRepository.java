@@ -11,6 +11,7 @@ import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.filter.MovieFilter;
 
 public interface MovieRepository {
+    int incrementViewCount(String id);
     Movie save(Movie movie);
     PageResult<Movie> find(MovieFilter filter, PageQuery query);
     Optional<Movie> findById(String id);

@@ -21,7 +21,7 @@ import com.example.backend_pj4.domain.repository.RatingRepository;
 public class GetFeaturedMoviesQueryHandler implements GetFeaturedMoviesQuery {
 
     private static final int MIN_LIMIT = 1;
-    private static final int MAX_LIMIT = 50;
+    private static final int MAX_LIMIT = 10;
 
     private final MovieRepository movieRepository;
     private final RatingRepository ratingRepository;

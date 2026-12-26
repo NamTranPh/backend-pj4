@@ -12,6 +12,7 @@ import com.example.backend_pj4.domain.model.Episode;
 import com.example.backend_pj4.domain.repository.filter.EpisodeFilter;
 
 public interface EpisodeRepository {
+    int incrementViewCount(String id);
     Episode save(Episode episode);
     PageResult<Episode> find(EpisodeFilter filter, PageQuery query);
     Optional<Episode> findById(String id);

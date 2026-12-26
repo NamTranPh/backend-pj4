@@ -48,7 +48,7 @@ public class NotificationController {
         this.countUnreadNotificationsUseCase = countUnreadNotificationsUseCase;
     }
 
-    @Operation(summary = "Lấy danh sách thông báo của người dùng hiện tại.")
+    @Operation(summary = "Lấy danh sách thông báo của người dùng hiện tại. Quyền truy cập: Người dùng đã đăng nhập.")
     @GetMapping
     public PageResult<NotificationResult> list(
             @AuthResultUser UserDetails userDetails,
@@ -60,14 +60,14 @@ public class NotificationController {
                         ListUserNotificationsQuery.SORTABLE, ListUserNotificationsQuery.DEFAULT_SORT));
     }
 
-    @Operation(summary = "Đếm số thông báo chưa đọc.")
+    @Operation(summary = "Đếm số thông báo chưa đọc. Quyền truy cập: Người dùng đã đăng nhập.")
     @GetMapping("/unread-count")
     public Map<String, Long> unreadCount(@AuthResultUser UserDetails userDetails) {
         String userId = resolveUserId(userDetails);
         return Map.of("unreadCount", countUnreadNotificationsUseCase.execute(userId));
     }
 
-    @Operation(summary = "Đánh dấu thông báo đã đọc.")
+    @Operation(summary = "Đánh dấu thông báo đã đọc. Quyền truy cập: Người dùng đã đăng nhập.")
     @PutMapping("/{id}/read")
     public ResponseEntity<Void> markAsRead(
             @PathVariable String id,

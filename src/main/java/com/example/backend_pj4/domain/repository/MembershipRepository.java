@@ -1,6 +1,7 @@
 package com.example.backend_pj4.domain.repository;
 
 import java.util.Optional;
+import java.time.LocalDate;
 
 import com.example.backend_pj4.domain.model.Membership;
 
@@ -12,6 +13,7 @@ import com.example.backend_pj4.domain.model.Membership;
  * phân trang.
  */
 public interface MembershipRepository {
+    int expireEndedMemberships(LocalDate today);
     Membership save(Membership membership);
 
     Optional<Membership> findById(String memberId);

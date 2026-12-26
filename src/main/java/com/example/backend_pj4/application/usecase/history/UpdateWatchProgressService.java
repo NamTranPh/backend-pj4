@@ -16,14 +16,24 @@ import com.example.backend_pj4.domain.repository.HistoryWatchingRepository;
 public class UpdateWatchProgressService implements UpdateWatchProgressUseCase {
 
     private final HistoryWatchingRepository historyWatchingRepository;
+    private final com.example.backend_pj4.application.usecase.streaming.TrackPlaybackService tracking;
 
-    public UpdateWatchProgressService(HistoryWatchingRepository historyWatchingRepository) {
+    public UpdateWatchProgressService(HistoryWatchingRepository historyWatchingRepository,
+            com.example.backend_pj4.application.usecase.streaming.TrackPlaybackService tracking) {
         this.historyWatchingRepository = historyWatchingRepository;
+        this.tracking = tracking;
     }
 
     @Override
     @Transactional
     public void execute(UpdateWatchProgressCommand command) {
+        if (command.positionSeconds() == null || command.positionSeconds() < 0
+                || command.durationSeconds() == null || command.durationSeconds() < 1
+                || command.positionSeconds() > command.durationSeconds()) {
+            throw new com.example.backend_pj4.common.exceptions.CustomException(
+                    com.example.backend_pj4.common.constants.ErrorCode.BAD_REQUEST);
+        }
+        tracking.progress(command);
         var existing = (command.episodeId() == null || command.episodeId().isBlank())
                 ? historyWatchingRepository.findByUserIdAndMovieIdAndEpisodeIsNull(command.userId(), command.movieId())
                 : historyWatchingRepository.findByUserIdAndMovieIdAndEpisodeId(command.userId(), command.movieId(), command.episodeId());

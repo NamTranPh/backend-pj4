@@ -5,6 +5,7 @@ public record PlayContentResult(
         String contentType,
         String playbackUrl,
         String playbackToken,
-        Integer resumePositionSeconds
+        Integer resumePositionSeconds,
+        String playbackSessionId
 ) {
 }

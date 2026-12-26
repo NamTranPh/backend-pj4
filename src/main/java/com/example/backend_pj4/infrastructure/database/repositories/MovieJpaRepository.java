@@ -25,6 +25,9 @@ import com.example.backend_pj4.infrastructure.database.entities.MovieJpaEntity;
  */
 public interface MovieJpaRepository
                 extends JpaRepository<MovieJpaEntity, String>, JpaSpecificationExecutor<MovieJpaEntity> {
+    @Modifying
+    @Query("update MovieJpaEntity m set m.viewCount = coalesce(m.viewCount, 0) + 1 where m.id = :id and m.deletedAt is null")
+    int incrementViewCount(@Param("id") String id);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from MovieJpaEntity e where e.id = :id")
     Optional<MovieJpaEntity> lockById(@Param("id") String id);

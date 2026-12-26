@@ -30,7 +30,7 @@ public class MoviePlaybackController {
         this.playMovieUseCase = playMovieUseCase;
     }
 
-    @Operation(summary = "Bắt đầu xem phim lẻ, trả về playback URL và token.")
+    @Operation(summary = "Bắt đầu xem phim lẻ, trả về playback URL và token. Quyền truy cập: Người dùng đã đăng nhập.")
     @AuthRequired
     @PostMapping("/{movieSlug}/play")
     public ResponseEntity<PlayContentResult> play(

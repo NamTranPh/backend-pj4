@@ -40,7 +40,7 @@ public class PaymentReconcileJob {
         this.payOsProperties = payOsProperties;
     }
 
-    @Scheduled(fixedRateString = "${app.payos.reconcile-interval-ms:300000}")
+    @Scheduled(fixedRateString = "${app.payos.reconcile-interval-ms}")
     public void reconcilePendingPayments() {
         if (!running.compareAndSet(false, true)) {
             log.debug("Reconcile job already running, skipping");

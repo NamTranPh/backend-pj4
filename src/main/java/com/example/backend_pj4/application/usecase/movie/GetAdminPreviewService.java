@@ -92,7 +92,7 @@ public class GetAdminPreviewService implements GetAdminPreviewUseCase {
             return new AdminPreviewResult("RAW", url, null, playbackProperties.getRawPreviewTtlSeconds(), status, state);
         }
         if (masterPlaylistKey != null && !masterPlaylistKey.isBlank()) {
-            String token = playbackTokenService.issueToken(contentId, contentType, userId, masterPlaylistKey);
+            String token = playbackTokenService.issueToken(contentId, contentType + "_PREVIEW", userId, masterPlaylistKey);
             String url = "/api/v1/stream/" + contentId + "/master.m3u8";
             return new AdminPreviewResult("HLS", url, token, playbackProperties.getTokenTtlSeconds(), status, "PUBLISHED");
         }

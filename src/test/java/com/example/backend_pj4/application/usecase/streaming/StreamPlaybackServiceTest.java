@@ -51,7 +51,8 @@ class StreamPlaybackServiceTest {
         minioProperties.setBucketProcessed("processed");
 
         service = new StreamPlaybackService(playbackTokenService, fileStorageService,
-                movieRepository, episodeRepository, minioProperties);
+                movieRepository, episodeRepository, minioProperties,
+                mock(com.example.backend_pj4.application.service.PlaybackAccessPolicy.class));
     }
 
     private void givenValidTokenFor(String contentIdInToken) {

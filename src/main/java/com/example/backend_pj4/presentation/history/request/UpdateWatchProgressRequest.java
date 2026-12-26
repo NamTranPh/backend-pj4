@@ -8,6 +8,7 @@ public record UpdateWatchProgressRequest(
         @NotBlank String movieId,
         String episodeId,
         @NotNull @Min(0) Integer positionSeconds,
-        @NotNull @Min(1) Integer durationSeconds
+        @NotNull @Min(1) Integer durationSeconds,
+        String playbackSessionId
 ) {
 }

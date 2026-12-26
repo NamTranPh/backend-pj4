@@ -9,8 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Dọn OTP đã hết hạn.
- * <p>Chạy lúc 03:00 để lệch với {@link UploadSessionCleanupJob} (02:00) và
- * {@link RefreshTokenCleanupJob} (02:30).
+ * <p>Lịch mặc định là 03:00; có thể thay đổi qua
+ * {@code app.jobs.otp-cleanup-cron}.
  */
 @Slf4j
 @Component
@@ -22,7 +22,7 @@ public class OtpCleanupJob {
         this.otpVerificationRepository = otpVerificationRepository;
     }
 
-    @Scheduled(cron = "0 0 3 * * *")
+    @Scheduled(cron = "${app.jobs.otp-cleanup-cron}")
     public void cleanupExpiredOtp() {
         try {
             int deleted = otpVerificationRepository.deleteExpired();

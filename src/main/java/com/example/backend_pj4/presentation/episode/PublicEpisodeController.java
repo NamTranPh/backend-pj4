@@ -26,7 +26,7 @@ public class PublicEpisodeController {
         this.listPublicEpisodesQuery = listPublicEpisodesQuery;
     }
 
-    @Operation(summary = "Danh sách tập phim công khai.")
+    @Operation(summary = "Lấy danh sách tập phim công khai. Quyền truy cập: Public (Công khai).")
     @GetMapping
     public PageResult<PublicEpisodeResult> listEpisodes(
             @PathVariable String movieSlug,

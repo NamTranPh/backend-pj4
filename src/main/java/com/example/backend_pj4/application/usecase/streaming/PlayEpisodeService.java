@@ -24,23 +24,29 @@ public class PlayEpisodeService implements PlayEpisodeUseCase {
     private final MembershipRepository membershipRepository;
     private final HistoryWatchingRepository historyWatchingRepository;
     private final PlaybackTokenService playbackTokenService;
+    private final com.example.backend_pj4.application.service.PlaybackAccessPolicy access;
+    private final TrackPlaybackService tracking;
 
     public PlayEpisodeService(
             MovieRepository movieRepository,
             EpisodeRepository episodeRepository,
             MembershipRepository membershipRepository,
             HistoryWatchingRepository historyWatchingRepository,
-            PlaybackTokenService playbackTokenService
+            PlaybackTokenService playbackTokenService,
+            com.example.backend_pj4.application.service.PlaybackAccessPolicy access,
+            TrackPlaybackService tracking
     ) {
         this.movieRepository = movieRepository;
         this.episodeRepository = episodeRepository;
         this.membershipRepository = membershipRepository;
         this.historyWatchingRepository = historyWatchingRepository;
         this.playbackTokenService = playbackTokenService;
+        this.access = access;
+        this.tracking = tracking;
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public PlayContentResult execute(String userId, String movieSlug, int episodeNumber) {
         Movie movie = movieRepository.findBySlug(movieSlug)
                 .orElseThrow(() -> new CustomException(ErrorCode.MOVIE_NOT_FOUND));
@@ -52,16 +58,7 @@ public class PlayEpisodeService implements PlayEpisodeUseCase {
             throw new CustomException(ErrorCode.EPISODE_NOT_READY);
         }
 
-        if (Boolean.TRUE.equals(movie.getIsPremium()) || Boolean.TRUE.equals(episode.getIsPremium())) {
-            var membership = membershipRepository.findActiveByUserId(userId);
-            if (membership.isEmpty()) {
-                throw new CustomException(ErrorCode.MEMBERSHIP_REQUIRED);
-            }
-            var m = membership.get();
-            if (!Boolean.TRUE.equals(m.getIsActive()) || m.getEndDate().isBefore(java.time.LocalDate.now())) {
-                throw new CustomException(ErrorCode.MEMBERSHIP_EXPIRED);
-            }
-        }
+        access.check(userId, Boolean.TRUE.equals(movie.getIsPremium()) || Boolean.TRUE.equals(episode.getIsPremium()), false);
 
         Integer resumePosition = historyWatchingRepository
                 .findByUserIdAndMovieIdAndEpisodeId(userId, movie.getId(), episode.getId())
@@ -72,6 +69,8 @@ public class PlayEpisodeService implements PlayEpisodeUseCase {
         String revision = playbackTokenService.issueRevision(episode.getId(), "EPISODE", episode.getMasterPlaylistKey());
         String playbackUrl = "/api/v1/stream/" + episode.getId() + "/master.m3u8?token=" + token + "&revision=" + revision;
 
-        return new PlayContentResult(episode.getId(), "EPISODE", playbackUrl, token, resumePosition);
+        String sessionId = tracking.start(userId, movie.getId(), episode.getId(),
+                episode.getDuration(), resumePosition);
+        return new PlayContentResult(episode.getId(), "EPISODE", playbackUrl, token, resumePosition, sessionId);
     }
 }

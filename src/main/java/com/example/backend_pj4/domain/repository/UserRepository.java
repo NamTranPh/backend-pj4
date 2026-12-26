@@ -10,6 +10,7 @@ import com.example.backend_pj4.domain.model.User;
 import com.example.backend_pj4.domain.repository.filter.UserFilter;
 
 public interface UserRepository {
+    Optional<User> findByIdForUpdate(String id);
     User save(User user);
     PageResult<User> find(UserFilter filter, PageQuery query);
     Optional<User> findById(String id);

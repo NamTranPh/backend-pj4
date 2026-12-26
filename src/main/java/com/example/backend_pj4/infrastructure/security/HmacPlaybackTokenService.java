@@ -82,8 +82,8 @@ public class HmacPlaybackTokenService implements PlaybackTokenService {
             String sig = parts[1];
 
             String expectedSig = hmac(payloadB64);
-            if (!expectedSig.equals(sig)) {
-                log.warn("Playback token HMAC mismatch: expected={}, got={}", expectedSig, sig);
+            if (!MessageDigest.isEqual(expectedSig.getBytes(StandardCharsets.US_ASCII), sig.getBytes(StandardCharsets.US_ASCII))) {
+                log.warn("Playback token HMAC mismatch");
                 throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
             }
 
@@ -91,7 +91,7 @@ public class HmacPlaybackTokenService implements PlaybackTokenService {
             JsonNode node = objectMapper.readTree(payloadJson);
 
             long exp = node.get("exp").asLong();
-            if (System.currentTimeMillis() / 1000 > exp) {
+            if (System.currentTimeMillis() / 1000 >= exp) {
                 log.warn("Playback token expired: exp={}, now={}", exp, System.currentTimeMillis() / 1000);
                 throw new CustomException(ErrorCode.PLAYBACK_TOKEN_INVALID);
             }

@@ -6,12 +6,17 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.example.backend_pj4.infrastructure.database.entities.MembershipJpaEntity;
 
 @Repository
 public interface MembershipJpaRepository extends JpaRepository<MembershipJpaEntity, String> {
+    @Modifying
+    @Query("UPDATE MembershipJpaEntity m SET m.isActive = false WHERE m.isActive = true AND m.endDate < :today")
+    int expireEndedMemberships(@Param("today") LocalDate today);
 
     @Query("SELECT m FROM MembershipJpaEntity m WHERE m.user.id = ?1 AND m.isActive = true AND m.endDate >= ?2")
     Optional<MembershipJpaEntity> findActiveMembershipByUserId(String userId, LocalDate currentDate);

@@ -13,6 +13,10 @@ import com.example.backend_pj4.infrastructure.database.repositories.MembershipJp
 
 @Repository
 public class JpaMembershipRepositoryAdapter implements MembershipRepository {
+    @Override
+    public int expireEndedMemberships(LocalDate today) {
+        return membershipJpaRepository.expireEndedMemberships(today);
+    }
 
     private final MembershipJpaRepository membershipJpaRepository;
     private final MembershipPersistenceMapper membershipPersistenceMapper;

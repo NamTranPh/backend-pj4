@@ -17,6 +17,10 @@ import com.example.backend_pj4.infrastructure.database.repositories.UserJpaRepos
 
 @Repository
 public class JpaUserRepositoryAdapter implements UserRepository {
+    @Override
+    public Optional<User> findByIdForUpdate(String id) {
+        return userJpaRepository.findByIdForUpdate(id).map(userPersistenceMapper::toDomain);
+    }
 
     private final UserJpaRepository userJpaRepository;
     private final UserPersistenceMapper userPersistenceMapper;

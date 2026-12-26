@@ -27,7 +27,7 @@ public class CommentLikeFlushJob {
         this.flushLikeCountsUseCase = flushLikeCountsUseCase;
     }
 
-    @Scheduled(fixedRateString = "${app.cache.like-flush-interval-ms:300000}")
+    @Scheduled(fixedRateString = "${app.cache.like-flush-interval-ms}")
     public void flushLikeCounts() {
         if (!running.compareAndSet(false, true)) {
             log.debug("Comment like flush job dang chay, bo qua luot nay");

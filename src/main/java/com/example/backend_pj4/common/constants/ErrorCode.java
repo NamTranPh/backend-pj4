@@ -8,6 +8,10 @@ import lombok.Getter;
 @Getter
 public enum ErrorCode {
 
+    REPORT_ALREADY_OPEN("An open report already exists for this target.", HttpStatus.CONFLICT),
+    REPORT_NOT_FOUND("Report not found.", HttpStatus.NOT_FOUND),
+    REPORT_INVALID_TRANSITION("Report status transition is not allowed.", HttpStatus.CONFLICT),
+
     // ===== AUTH =====
     USERNAME_REQUIRED("Username is required.", HttpStatus.BAD_REQUEST),
     PASSWORD_REQUIRED("Password is required.", HttpStatus.BAD_REQUEST),

@@ -2,8 +2,8 @@
 
 > **Mục đích:** Tài liệu API cho Frontend - danh sách endpoint, request/response, flow
 
-**Cập nhật lần cuối:** 2026-10-24  
-**Version:** 4.8
+**Cập nhật lần cuối:** 2026-12-26
+**Version:** 5.1
 
 ---
 
@@ -16,6 +16,15 @@
 - Phân biệt rõ: User API, Admin API
 - Đầy đủ DTO request, response, error message
 - **Cập nhật mới lên trên (thứ tự mới nhất → cũ nhất)**
+
+## MỤC LỤC THEO THỨ TỰ TÍCH HỢP FE
+
+1. Enums và quy ước response.
+2. API Flows: Auth → Account/Session → Catalog → Playback → Upload/Publication → Favorite/History → Membership/Payment → Refund → Notification → Comment/Rating → Report/Statistics.
+3. API Modules: Auth → Account → User/Admin → Genre → Actor → Movie/Episode → Streaming → Favorite/History → Membership/Payment/Refund → Notification → Comment/Rating → Report/Statistics.
+4. Authentication, error codes và lịch sử cập nhật.
+
+Các bảng endpoint trong tài liệu được sắp theo mục lục này. Khi tích hợp một màn hình, đọc flow tương ứng trước rồi đối chiếu bảng module và DTO.
 
 ---
 
@@ -156,7 +165,25 @@
 
 ---
 
-## API Flows
+## API FLOWS — THỨ TỰ GỌI THEO NGHIỆP VỤ
+
+### Bản đồ dependency
+
+```text
+Auth
+  → Account / Session
+  → Catalog (Genre / Actor / Movie / Episode)
+  → Playback
+  → Upload / Preview / Publication (Admin)
+  → Favorite / Watch History
+  → Membership / Payment
+  → Refund (Admin)
+  → Notification
+  → Comment / Rating
+  → Report / Statistics
+```
+
+Không gọi flow phía sau nếu flow tiền đề chưa hoàn tất: cần đăng nhập trước khi gọi account, playback premium, favorite, history, payment hoặc các API admin; cần có movie trước khi tạo episode/upload.
 
 ### 1. Registration Flow
 
@@ -256,7 +283,7 @@ API người xem trả `playbackUrl` kèm `token` và `revision`. Giữ nguyên 
 ```
 [Luồng Mua Gói VIP]
 GET /api/v1/membership-plans
-  → Response: List<MembershipPlanResult> (active plans)
+  → Response: PageResult<MembershipPlanResult> (active plans; `page`, `limit`, `search`, `sortBy`, `sortDir`)
 
 POST /api/v1/payments/create-order
   → Request: { planSlug }
@@ -313,6 +340,112 @@ GET /api/v1/stream/{contentId}/segments/{path}?token={playbackToken}
 ```
 
 Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episodeNumber}/play`
+
+### 8. Account & Session Flow
+
+```
+GET /api/v1/account/me                         → lấy profile
+PATCH /api/v1/account/me                       → cập nhật profile
+POST /api/v1/account/avatar (multipart file)   → upload avatar
+POST /api/v1/account/change-password            → đổi mật khẩu
+GET /api/v1/account/sessions?page=&limit=       → PageResult<SessionResult>
+DELETE /api/v1/account/sessions/{sessionId}     → thu hồi một phiên
+DELETE /api/v1/account/sessions/other           → thu hồi các phiên khác
+```
+
+CMS dùng cùng flow với prefix `/api/v1/admin/account`. Khi request nhận 401, FE gọi refresh-token rồi thử lại; refresh thất bại thì xóa access token và đưa người dùng về login.
+
+### 9. Movie, Episode & Publication Flow (Admin)
+
+```
+POST /api/v1/admin/movies                       → tạo metadata phim
+POST /api/v1/admin/movies/posters               → upload poster, nhận objectKey
+POST /api/v1/admin/movies/backdrops             → upload backdrop, nhận objectKey
+PATCH /api/v1/admin/movies/{id}                 → lưu metadata và objectKey
+POST /api/v1/admin/movies/{id}/uploads          → upload video theo chunk
+GET /api/v1/admin/movies/{id}/preview           → lấy bản preview
+POST /api/v1/admin/movies/{id}/publish          → đưa bản chờ vào hàng đợi xuất bản
+```
+
+Với phim SERIES, tạo/cập nhật tập qua `/admin/movies/{movieId}/episodes`; upload thumbnail/video, preview và publish tập dùng cùng flow. Sau create/update/delete/publish, FE tải lại `PageResult` để hiển thị trạng thái mới.
+
+### 10. Favorite & Watch History Flow
+
+```
+POST /api/v1/me/favorites/{movieSlug}            → thêm yêu thích
+DELETE /api/v1/me/favorites/{movieSlug}          → bỏ yêu thích
+GET /api/v1/me/favorites?page=&limit=&search=    → danh sách phân trang
+
+POST /api/v1/me/watch-history/progress           → lưu tiến độ sau playback
+GET /api/v1/me/watch-history/continue-watching   → danh sách đang xem dở
+GET /api/v1/me/watch-history?page=&limit=        → toàn bộ lịch sử
+DELETE /api/v1/me/watch-history/{id}             → xóa một bản ghi
+DELETE /api/v1/me/watch-history                 → xóa toàn bộ lịch sử
+```
+
+Request progress nên gửi `playbackSessionId` do playback trả về. Thiếu ID vẫn cập nhật vị trí nhưng không cộng view đủ điều kiện.
+
+### 11. Membership Purchase Flow
+
+```
+GET /api/v1/membership-plans                    → PageResult các gói đang active
+POST /api/v1/payments/create-order              → tạo order PENDING + checkoutUrl
+[redirect user tới checkoutUrl của PayOS]
+POST /api/v1/payments/payos/webhook             → backend xác thực và hoàn tất order
+GET /api/v1/payments/{transactionCode}/status   → FE kiểm tra trạng thái
+GET /api/v1/me/membership                       → đọc quyền VIP sau khi hoàn tất
+```
+
+Webhook là callback từ PayOS, không gọi từ browser. FE không tự đánh dấu thanh toán thành công; chỉ hiển thị theo `PaymentOrderResult.status`.
+
+### 12. Refund Flow (Admin)
+
+```
+GET /api/v1/admin/refunds                       → lọc danh sách phiếu hoàn tiền
+POST /api/v1/admin/refunds/request              → REQUESTED
+POST /api/v1/admin/refunds/{id}/process         → COMPLETED sau khi chuyển khoản
+POST /api/v1/admin/refunds/{id}/cancel          → hủy/từ chối phiếu
+```
+
+Khi process thành công, backend cập nhật order, điều chỉnh membership và tạo notification. FE chỉ cho phép process khi nghiệp vụ đã chuyển khoản thực tế.
+
+### 13. Notification Flow
+
+```
+GET /api/v1/me/notifications?page=&limit=&search=&isRead=
+GET /api/v1/me/notifications/unread-count
+PUT /api/v1/me/notifications/{id}/read
+```
+
+Sau khi đọc `unread-count`, FE cập nhật badge; khi mở notification thì gọi `/{id}/read` rồi tải lại hoặc giảm badge.
+
+### 14. Comment & Rating Flow
+
+```
+GET /api/v1/movies/{movieSlug}/comments             → cây bình luận phân trang theo gốc
+POST /api/v1/movies/{movieSlug}/comments            → tạo comment/reply
+PATCH/DELETE /api/v1/comments/{commentId}           → sửa/xóa comment của mình
+POST/DELETE /api/v1/comments/{commentId}/like       → thích/bỏ thích
+
+GET /api/v1/movies/{movieSlug}/ratings              → danh sách rating
+GET /api/v1/movies/{movieSlug}/ratings/summary      → điểm trung bình
+PUT /api/v1/me/ratings/{movieSlug}                  → tạo hoặc ghi đè rating 1–5
+DELETE /api/v1/me/ratings/{movieSlug}               → xóa rating
+```
+
+Comment admin dùng `GET /api/v1/admin/comments` và `PATCH /api/v1/admin/comments/{commentId}/approval`; việc ẩn comment sẽ ẩn cả nhánh con.
+
+### 15. Report & Statistics Flow
+
+```
+POST /api/v1/reports                           → user tạo báo cáo
+GET /api/v1/reports/me                         → user xem báo cáo của mình
+GET /api/v1/admin/reports                      → admin lọc và phân trang
+PATCH /api/v1/admin/reports/{id}/resolve       → REVIEWING/RESOLVED/REJECTED
+GET /api/v1/admin/statistics?fromDate=&toDate= → số liệu thống kê tổng quan
+```
+
+Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổng hợp, trong đó `qualifiedViews` chịu ảnh hưởng bởi khoảng ngày.
 
 ---
 
@@ -388,7 +521,6 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 | 1   | Admin Login         | POST   | `/api/v1/admin/auth/login`         | Public | email, password | LoginResponse + cookies |
 | 2   | Admin Refresh Token | POST   | `/api/v1/admin/auth/refresh-token` | Cookie | -               | LoginResponse + cookies |
 | 3   | Admin Logout        | POST   | `/api/v1/admin/auth/logout`        | Cookie | -               | message + clear cookies |
-| 4   | Admin Get Me        | GET    | `/api/v1/admin/auth/me`            | Admin  | -               | UserProfileResult       |
 
 ---
 
@@ -429,6 +561,81 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ---
 
+## ACCOUNT Module (User & Admin)
+
+> Quản lý tài khoản cá nhân. Người dùng thường gọi `/api/v1/account/...`, Admin gọi `/api/v1/admin/account/...` với chức năng tương tự.
+
+| STT | Chức năng               | Method | Path                                         | Auth  | Request               | Response                    |
+| --- | ----------------------- | ------ | -------------------------------------------- | ----- | --------------------- | --------------------------- |
+| 1   | Xem profile             | GET    | `/api/v1/account/me`                         | Auth  | -                     | UserProfileResult           |
+| 2   | Cập nhật profile        | PATCH  | `/api/v1/account/me`                         | Auth  | UpdateProfileRequest  | UserProfileResult           |
+| 3   | Upload avatar cá nhân   | POST   | `/api/v1/account/avatar`                     | Auth  | file (multipart)      | UserProfileResult           |
+| 4   | Xóa avatar cá nhân      | DELETE | `/api/v1/account/avatar`                     | Auth  | -                     | void                        |
+| 5   | Đổi mật khẩu            | POST   | `/api/v1/account/change-password`            | Auth  | ChangePasswordRequest | void                        |
+| 6   | Danh sách phiên user    | GET    | `/api/v1/account/sessions`                   | User  | page, limit           | PageResult\<SessionResult\> |
+| 7   | Đăng xuất thiết bị khác | DELETE | `/api/v1/account/sessions/other`             | User  | -                     | void (204)                  |
+| 8   | Đăng xuất 1 thiết bị    | DELETE | `/api/v1/account/sessions/{sessionId}`       | User  | -                     | void (204)                  |
+| 9   | Danh sách phiên admin   | GET    | `/api/v1/admin/account/sessions`             | Admin | page, limit           | PageResult\<SessionResult\> |
+| 10  | Đăng xuất thiết bị khác | DELETE | `/api/v1/admin/account/sessions/other`       | Admin | -                     | void (204)                  |
+| 11  | Đăng xuất 1 thiết bị    | DELETE | `/api/v1/admin/account/sessions/{sessionId}` | Admin | -                     | void (204)                  |
+| 12  | Xem profile admin       | GET    | `/api/v1/admin/account/me`                   | Admin | -                     | UserProfileResult           |
+| 13  | Cập nhật profile admin  | PATCH  | `/api/v1/admin/account/me`                   | Admin | UpdateProfileRequest  | UserProfileResult           |
+| 14  | Upload avatar admin     | POST   | `/api/v1/admin/account/avatar`               | Admin | file (multipart)      | UserProfileResult           |
+| 15  | Xóa avatar admin        | DELETE | `/api/v1/admin/account/avatar`               | Admin | -                     | void                        |
+| 16  | Đổi mật khẩu admin      | POST   | `/api/v1/admin/account/change-password`      | Admin | ChangePasswordRequest | void                        |
+
+**Request/Response DTO:**
+
+```json
+{
+  "updateProfile": {
+    "request": {
+      "name": "string (optional, max 100)",
+      "phone": "string (optional, max 20)",
+      "address": "string (optional, max 500)",
+      "profileUrl": "string (optional, max 500)"
+    }
+  },
+  "changePassword": {
+    "request": {
+      "oldPassword": "string (required)",
+      "newPassword": "string (required; min 8 for user, min 6 for admin; max 72)"
+    }
+  },
+  "session": {
+    "response": {
+      "sessionId": "uuid",
+      "userAgent": "string",
+      "ipAddress": "string",
+      "admin": false,
+      "current": true,
+      "lastUsedAt": "datetime",
+      "createdAt": "datetime",
+      "expiresAt": "datetime"
+    }
+  },
+  "userProfile": {
+    "response": {
+      "id": "string",
+      "email": "string",
+      "name": "string",
+      "profileUrl": "string (presigned URL)",
+      "phone": "string",
+      "address": "string",
+      "role": "ADMIN | USER",
+      "accountStatus": "ACTIVE | INACTIVE",
+      "hasActiveMembership": true,
+      "isVip": true,
+      "currentPlanName": "string | null (ví dụ: Gói Tháng)",
+      "membershipEndDate": "string | null (ví dụ: 2026-10-22)",
+      "createdAt": "datetime"
+    }
+  }
+}
+```
+
+---
+
 ## MEDIA PREVIEW UPLOAD (Quy chuẩn Upload 2 bước)
 
 > **Lưu ý kiến trúc:** Module Upload Generic (`/api/v1/uploads`) trước đây đã được gỡ bỏ.
@@ -452,21 +659,21 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ### Public
 
-| STT | Chức năng      | Method | Path                                     | Auth   | Request             | Response               |
-| --- | -------------- | ------ | ---------------------------------------- | ------ | ------------------- | ---------------------- |
-| 1   | Get all genres | GET    | `/api/v1/genres?search=&page=1&limit=20` | Public | search, page, limit | GenreList + pagination |
+| STT | Chức năng      | Method | Path                                     | Auth   | Request                              | Response                  |
+| --- | -------------- | ------ | ---------------------------------------- | ------ | ------------------------------------ | ------------------------- |
+| 1   | Get all genres | GET    | `/api/v1/genres?search=&page=1&limit=20` | Public | search, page, limit, sortBy, sortDir | PageResult\<GenreResult\> |
 
 > Public chỉ trả genre có `status=ACTIVE`
 
 ### Admin
 
-| STT | Chức năng        | Method | Path                                                   | Auth  | Request                             | Response               |
-| --- | ---------------- | ------ | ------------------------------------------------------ | ----- | ----------------------------------- | ---------------------- |
-| 1   | Create genre     | POST   | `/api/v1/admin/genres`                                 | Admin | name, icon?, description?           | GenreResult            |
-| 2   | Update genre     | PATCH  | `/api/v1/admin/genres/{id}`                            | Admin | name?, icon?, description?, status? | GenreResult            |
-| 3   | Get genre detail | GET    | `/api/v1/admin/genres/{slug}`                          | Admin | -                                   | GenreResult            |
-| 4   | Get all genres   | GET    | `/api/v1/admin/genres?search=&status=&page=1&limit=10` | Admin | search, status, page, limit         | GenreList + pagination |
-| 5   | Delete genre     | DELETE | `/api/v1/admin/genres/{id}`                            | Admin | -                                   | void                   |
+| STT | Chức năng        | Method | Path                                                   | Auth  | Request                                      | Response                  |
+| --- | ---------------- | ------ | ------------------------------------------------------ | ----- | -------------------------------------------- | ------------------------- |
+| 1   | Create genre     | POST   | `/api/v1/admin/genres`                                 | Admin | name, icon?, description?                    | GenreResult               |
+| 2   | Update genre     | PATCH  | `/api/v1/admin/genres/{id}`                            | Admin | name?, icon?, description?, status?          | GenreResult               |
+| 3   | Get genre detail | GET    | `/api/v1/admin/genres/{slug}`                          | Admin | -                                            | GenreResult               |
+| 4   | Get all genres   | GET    | `/api/v1/admin/genres?search=&status=&page=1&limit=10` | Admin | search, status, page, limit, sortBy, sortDir | PageResult\<GenreResult\> |
+| 5   | Delete genre     | DELETE | `/api/v1/admin/genres/{id}`                            | Admin | -                                            | void                      |
 
 > Admin GET detail dùng slug (hỗ trợ fallback UUID). Admin list trả tất cả status (hoặc lọc theo param status).
 
@@ -698,14 +905,14 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ### CRUD
 
-| STT | Chức năng                | Method | Path                                                   | Auth  | Request                                                                  | Response          |
-| --- | ------------------------ | ------ | ------------------------------------------------------ | ----- | ------------------------------------------------------------------------ | ----------------- |
-| 1   | Create episode           | POST   | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | episodeNumber, title?, description?, duration?, airDate?, thumbnailUrl?  | EpisodeResult     |
-| 2   | Update episode           | PATCH  | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | episodeNumber?, title?, description?, duration?, airDate?, thumbnailUrl? | EpisodeResult     |
-| 3   | List episodes            | GET    | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | -                                                                        | [EpisodeResult]   |
-| 4   | Delete episode           | DELETE | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | -                                                                        | void              |
-| 5   | Upload thumbnail preview | POST   | `/api/v1/admin/movies/{movieId}/episodes/thumbnails`   | Admin | file (multipart)                                                         | MediaUploadResult |
-| 5.1 | Publish episode          | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/publish` | Admin | -                                                                        | EpisodeResult     |
+| STT | Chức năng                | Method | Path                                                   | Auth  | Request                                                                  | Response                    |
+| --- | ------------------------ | ------ | ------------------------------------------------------ | ----- | ------------------------------------------------------------------------ | --------------------------- |
+| 1   | Create episode           | POST   | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | episodeNumber, title?, description?, duration?, airDate?, thumbnailUrl?  | EpisodeResult               |
+| 2   | Update episode           | PATCH  | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | episodeNumber?, title?, description?, duration?, airDate?, thumbnailUrl? | EpisodeResult               |
+| 3   | List episodes            | GET    | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | `page`, `limit`, `search`, `sortBy`, `sortDir`                           | PageResult\<EpisodeResult\> |
+| 4   | Delete episode           | DELETE | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | -                                                                        | void                        |
+| 5   | Upload thumbnail preview | POST   | `/api/v1/admin/movies/{movieId}/episodes/thumbnails`   | Admin | file (multipart)                                                         | MediaUploadResult           |
+| 5.1 | Publish episode          | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/publish` | Admin | -                                                                        | EpisodeResult               |
 
 ### Episode Video Upload
 
@@ -742,64 +949,25 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ---
 
-## ACCOUNT Module (User & Admin)
+## PUBLIC EPISODE Module
 
-> Quản lý tài khoản cá nhân. Người dùng thường gọi `/api/v1/account/...`, Admin gọi `/api/v1/admin/account/...` với chức năng tương tự.
+| STT | Chức năng     | Method | Path                                  | Auth   | Response                                       |
+| --- | ------------- | ------ | ------------------------------------- | ------ | ---------------------------------------------- | --------------------------------- |
+| 1   | Danh sách tập | GET    | `/api/v1/movies/{movieSlug}/episodes` | Public | `page`, `limit`, `search`, `sortBy`, `sortDir` | PageResult\<PublicEpisodeResult\> |
 
-| STT | Chức năng                | Method | Path                                   | Auth | Request               | Response                    |
-| --- | ------------------------ | ------ | -------------------------------------- | ---- | --------------------- | --------------------------- |
-| 1   | Xem profile              | GET    | `/api/v1/account/me`                   | Auth | -                     | UserProfileResult           |
-| 2   | Cập nhật profile         | PATCH  | `/api/v1/account/me`                   | Auth | UpdateProfileRequest  | UserProfileResult           |
-| 3   | Upload avatar cá nhân    | POST   | `/api/v1/account/avatar`               | Auth | file (multipart)      | UserProfileResult           |
-| 4   | Xóa avatar cá nhân       | DELETE | `/api/v1/account/avatar`               | Auth | -                     | void                        |
-| 5   | Đổi mật khẩu             | POST   | `/api/v1/account/change-password`      | Auth | ChangePasswordRequest | void                        |
-| 6   | Danh sách phiên/thiết bị | GET    | `/api/v1/account/sessions`             | Auth | page, limit           | PageResult\<SessionResult\> |
-| 7   | Đăng xuất thiết bị khác  | DELETE | `/api/v1/account/sessions/other`       | Auth | -                     | void (204)                  |
-| 8   | Đăng xuất 1 thiết bị     | DELETE | `/api/v1/account/sessions/{sessionId}` | Auth | -                     | void (204)                  |
-
-**Request/Response DTO:**
+**Response DTO:**
 
 ```json
 {
-  "updateProfile": {
-    "request": {
-      "name": "string (optional, max 100)",
-      "phone": "string (optional, max 20)",
-      "address": "string (optional, max 500)",
-      "profileUrl": "string (optional, max 500)"
-    }
-  },
-  "changePassword": {
-    "request": {
-      "oldPassword": "string (required)",
-      "newPassword": "string (required, min 6, max 72)"
-    }
-  },
-  "session": {
+  "publicEpisode": {
     "response": {
-      "id": "uuid",
-      "deviceInfo": "string",
-      "ipAddress": "string",
-      "isCurrent": true,
-      "createdAt": "datetime",
-      "expiresAt": "datetime"
-    }
-  },
-  "userProfile": {
-    "response": {
-      "id": "string",
-      "email": "string",
-      "name": "string",
-      "profileUrl": "string (presigned URL)",
-      "phone": "string",
-      "address": "string",
-      "role": "ADMIN | USER",
-      "accountStatus": "ACTIVE | INACTIVE",
-      "hasActiveMembership": true,
-      "isVip": true,
-      "currentPlanName": "string | null (ví dụ: Gói Tháng)",
-      "membershipEndDate": "string | null (ví dụ: 2026-10-22)",
-      "createdAt": "datetime"
+      "episodeNumber": 1,
+      "title": "string",
+      "description": "string",
+      "duration": 45,
+      "thumbnailUrl": "string (presigned URL)",
+      "status": "VideoStatus enum",
+      "airDate": "date"
     }
   }
 }
@@ -807,13 +975,51 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ---
 
+## STREAMING Module (Token-based)
+
+> Response **không bọc** ApiResponseDto (đánh dấu `@IgnoreResponseWrapping`). Trả raw HLS content.
+
+### Playback Request
+
+| STT | Chức năng    | Method | Path                                                       | Auth | Response          |
+| --- | ------------ | ------ | ---------------------------------------------------------- | ---- | ----------------- |
+| 1   | Play movie   | POST   | `/api/v1/movies/{movieSlug}/play`                          | User | PlayContentResult |
+| 2   | Play episode | POST   | `/api/v1/movies/{movieSlug}/episodes/{episodeNumber}/play` | User | PlayContentResult |
+
+**Response DTO:**
+
+```json
+{
+  "playContent": {
+    "response": {
+      "contentId": "string (movie/episode UUID)",
+      "contentType": "MOVIE | EPISODE",
+      "playbackUrl": "/api/v1/stream/{contentId}/master.m3u8",
+      "playbackToken": "string (HMAC token, TTL 300s)",
+      "resumePositionSeconds": 120
+    }
+  }
+}
+```
+
+### HLS Stream Proxy
+
+| STT | Chức năng       | Method | Path                                         | Auth       | Response                      |
+| --- | --------------- | ------ | -------------------------------------------- | ---------- | ----------------------------- |
+| 1   | Master playlist | GET    | `/api/v1/stream/{contentId}/master.m3u8`     | ?token=... | HLS playlist (text)           |
+| 2   | Segment/variant | GET    | `/api/v1/stream/{contentId}/segments/{path}` | ?token=... | HLS variant playlist hoặc .ts |
+
+> Frontend dùng HLS.js hoặc native player, truyền `playbackUrl + "?token=" + playbackToken` làm source URL.
+
+---
+
 ## FAVORITE Module (User)
 
-| STT | Chức năng      | Method | Path                               | Auth | Request | Response                    |
-| --- | -------------- | ------ | ---------------------------------- | ---- | ------- | --------------------------- |
-| 1   | Thêm yêu thích | POST   | `/api/v1/me/favorites/{movieSlug}` | User | -       | void (201)                  |
-| 2   | Bỏ yêu thích   | DELETE | `/api/v1/me/favorites/{movieSlug}` | User | -       | void                        |
-| 3   | Danh sách      | GET    | `/api/v1/me/favorites`             | User | -       | List\<FavoriteMovieResult\> |
+| STT | Chức năng      | Method | Path                               | Auth | Request                                        | Response                          |
+| --- | -------------- | ------ | ---------------------------------- | ---- | ---------------------------------------------- | --------------------------------- |
+| 1   | Thêm yêu thích | POST   | `/api/v1/me/favorites/{movieSlug}` | User | -                                              | void (201)                        |
+| 2   | Bỏ yêu thích   | DELETE | `/api/v1/me/favorites/{movieSlug}` | User | -                                              | void                              |
+| 3   | Danh sách      | GET    | `/api/v1/me/favorites`             | User | `page`, `limit`, `search`, `sortBy`, `sortDir` | PageResult\<FavoriteMovieResult\> |
 
 **Response DTO:**
 
@@ -834,13 +1040,13 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ## HISTORY Module (User)
 
-| STT | Chức năng             | Method | Path                                         | Auth | Request                    | Response                   |
-| --- | --------------------- | ------ | -------------------------------------------- | ---- | -------------------------- | -------------------------- |
-| 1   | Cập nhật tiến độ xem  | POST   | `/api/v1/me/watch-history/progress`          | User | UpdateWatchProgressRequest | void                       |
-| 2   | Xem tiếp (continue)   | GET    | `/api/v1/me/watch-history/continue-watching` | User | -                          | List\<WatchHistoryResult\> |
-| 3   | Toàn bộ lịch sử       | GET    | `/api/v1/me/watch-history`                   | User | -                          | List\<WatchHistoryResult\> |
-| 4   | Xoá 1 bản ghi lịch sử | DELETE | `/api/v1/me/watch-history/{id}`              | User | -                          | void                       |
-| 5   | Xoá toàn bộ lịch sử   | DELETE | `/api/v1/me/watch-history`                   | User | -                          | void                       |
+| STT | Chức năng             | Method | Path                                         | Auth | Request                                        | Response                         |
+| --- | --------------------- | ------ | -------------------------------------------- | ---- | ---------------------------------------------- | -------------------------------- |
+| 1   | Cập nhật tiến độ xem  | POST   | `/api/v1/me/watch-history/progress`          | User | UpdateWatchProgressRequest                     | void                             |
+| 2   | Xem tiếp (continue)   | GET    | `/api/v1/me/watch-history/continue-watching` | User | -                                              | PageResult\<WatchHistoryResult\> |
+| 3   | Toàn bộ lịch sử       | GET    | `/api/v1/me/watch-history`                   | User | `page`, `limit`, `search`, `sortBy`, `sortDir` | PageResult\<WatchHistoryResult\> |
+| 4   | Xoá 1 bản ghi lịch sử | DELETE | `/api/v1/me/watch-history/{id}`              | User | -                                              | void                             |
+| 5   | Xoá toàn bộ lịch sử   | DELETE | `/api/v1/me/watch-history`                   | User | -                                              | void                             |
 
 **Request/Response DTO:**
 
@@ -880,19 +1086,19 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ### Public
 
-| STT | Chức năng     | Method | Path                       | Auth   | Request | Response                     |
-| --- | ------------- | ------ | -------------------------- | ------ | ------- | ---------------------------- |
-| 1   | Danh sách gói | GET    | `/api/v1/membership-plans` | Public | -       | List\<MembershipPlanResult\> |
+| STT | Chức năng     | Method | Path                       | Auth   | Request                                        | Response                           |
+| --- | ------------- | ------ | -------------------------- | ------ | ---------------------------------------------- | ---------------------------------- |
+| 1   | Danh sách gói | GET    | `/api/v1/membership-plans` | Public | `page`, `limit`, `search`, `sortBy`, `sortDir` | PageResult\<MembershipPlanResult\> |
 
 ### Admin
 
-| STT | Chức năng | Method | Path                                  | Auth  | Request                     | Response                     |
-| --- | --------- | ------ | ------------------------------------- | ----- | --------------------------- | ---------------------------- |
-| 1   | Tạo gói   | POST   | `/api/v1/admin/membership-plans`      | Admin | CreateMembershipPlanRequest | MembershipPlanResult (201)   |
-| 2   | Sửa gói   | PATCH  | `/api/v1/admin/membership-plans/{id}` | Admin | UpdateMembershipPlanRequest | MembershipPlanResult         |
-| 3   | Chi tiết  | GET    | `/api/v1/admin/membership-plans/{id}` | Admin | -                           | MembershipPlanResult         |
-| 4   | Danh sách | GET    | `/api/v1/admin/membership-plans`      | Admin | -                           | List\<MembershipPlanResult\> |
-| 5   | Xóa gói   | DELETE | `/api/v1/admin/membership-plans/{id}` | Admin | -                           | void                         |
+| STT | Chức năng | Method | Path                                  | Auth  | Request                                                    | Response                           |
+| --- | --------- | ------ | ------------------------------------- | ----- | ---------------------------------------------------------- | ---------------------------------- |
+| 1   | Tạo gói   | POST   | `/api/v1/admin/membership-plans`      | Admin | CreateMembershipPlanRequest                                | MembershipPlanResult (201)         |
+| 2   | Sửa gói   | PATCH  | `/api/v1/admin/membership-plans/{id}` | Admin | UpdateMembershipPlanRequest                                | MembershipPlanResult               |
+| 3   | Chi tiết  | GET    | `/api/v1/admin/membership-plans/{id}` | Admin | -                                                          | MembershipPlanResult               |
+| 4   | Danh sách | GET    | `/api/v1/admin/membership-plans`      | Admin | `page`, `limit`, `search`, `isActive`, `sortBy`, `sortDir` | PageResult\<MembershipPlanResult\> |
+| 5   | Xóa gói   | DELETE | `/api/v1/admin/membership-plans/{id}` | Admin | -                                                          | void                               |
 
 **Request/Response DTO:**
 
@@ -971,13 +1177,13 @@ Episode streaming tương tự: `POST /api/v1/movies/{movieSlug}/episodes/{episo
 
 ## PAYMENT Module (User)
 
-| STT | Chức năng           | Method | Path                                        | Auth   | Request                                           | Response                                |
-| --- | ------------------- | ------ | ------------------------------------------- | ------ | ------------------------------------------------- | --------------------------------------- |
-| 1   | Tạo đơn thanh toán  | POST   | `/api/v1/payments/create-order`             | User   | CreatePaymentRequest                              | PaymentOrderResult (201)                |
-| 2   | Hủy đơn đang chờ    | POST   | `/api/v1/payments/{transactionCode}/cancel` | User   | -                                                 | PaymentOrderResult (200)                |
-| 3   | PayOS webhook       | POST   | `/api/v1/payments/payos/webhook`            | Public | raw JSON (PayOS)                                  | void                                    |
-| 4   | Kiểm tra trạng thái | GET    | `/api/v1/payments/{transactionCode}/status` | User   | -                                                 | PaymentOrderResult                      |
-| 5   | Lịch sử đơn của tôi | GET    | `/api/v1/payments/my-orders`                | User   | phân trang (`page`, `limit`, `sortBy`, `sortDir`) | List\<PaymentOrderResult\> + pagination |
+| STT | Chức năng           | Method | Path                                        | Auth   | Request                                           | Response                         |
+| --- | ------------------- | ------ | ------------------------------------------- | ------ | ------------------------------------------------- | -------------------------------- |
+| 1   | Tạo đơn thanh toán  | POST   | `/api/v1/payments/create-order`             | User   | CreatePaymentRequest                              | PaymentOrderResult (201)         |
+| 2   | Hủy đơn đang chờ    | POST   | `/api/v1/payments/{transactionCode}/cancel` | User   | -                                                 | PaymentOrderResult (200)         |
+| 3   | PayOS webhook       | POST   | `/api/v1/payments/payos/webhook`            | Public | raw JSON (PayOS)                                  | void                             |
+| 4   | Kiểm tra trạng thái | GET    | `/api/v1/payments/{transactionCode}/status` | User   | -                                                 | PaymentOrderResult               |
+| 5   | Lịch sử đơn của tôi | GET    | `/api/v1/payments/my-orders`                | User   | phân trang (`page`, `limit`, `sortBy`, `sortDir`) | PageResult\<PaymentOrderResult\> |
 
 > **Lưu ý F12 Cleanliness:** API hủy đơn `POST /{transactionCode}/cancel` luôn trả về **HTTP 200 OK** kể cả khi đơn đã `COMPLETED` hoặc đã `CANCELLED` trước đó. FE đọc trường `status` trong `data` để hiển thị Toast thông báo trạng thái hiện tại của đơn, không ném HTTP 400 làm đỏ Network tab (F12).
 
@@ -1121,10 +1327,8 @@ Base path: `/api/v1/admin/payments` (Yêu cầu quyền: `ADMIN`)
       "successRate": 87.5,
       "revenueByPlan": [
         {
-          "membershipPlanId": "plan_01",
+          "planId": "plan_01",
           "planName": "Gói VIP 1 Tháng",
-          "totalOrders": 80,
-          "completedOrders": 75,
           "revenue": 7425000
         }
       ]
@@ -1231,11 +1435,11 @@ Giao diện hiển thị trạng thái giao dịch được thiết kế dịu m
 
 ## NOTIFICATION Module (User)
 
-| STT | Chức năng       | Method | Path                                    | Auth | Request | Response                   |
-| --- | --------------- | ------ | --------------------------------------- | ---- | ------- | -------------------------- |
-| 1   | Danh sách       | GET    | `/api/v1/me/notifications`              | User | -       | List\<NotificationResult\> |
-| 2   | Số chưa đọc     | GET    | `/api/v1/me/notifications/unread-count` | User | -       | { "unreadCount": 5 }       |
-| 3   | Đánh dấu đã đọc | PUT    | `/api/v1/me/notifications/{id}/read`    | User | -       | void                       |
+| STT | Chức năng       | Method | Path                                    | Auth | Request                                                  | Response                         |
+| --- | --------------- | ------ | --------------------------------------- | ---- | -------------------------------------------------------- | -------------------------------- |
+| 1   | Danh sách       | GET    | `/api/v1/me/notifications`              | User | `page`, `limit`, `search`, `isRead`, `sortBy`, `sortDir` | PageResult\<NotificationResult\> |
+| 2   | Số chưa đọc     | GET    | `/api/v1/me/notifications/unread-count` | User | -                                                        | { "unreadCount": 5 }             |
+| 3   | Đánh dấu đã đọc | PUT    | `/api/v1/me/notifications/{id}/read`    | User | -                                                        | void                             |
 
 **Response DTO:**
 
@@ -1252,70 +1456,6 @@ Giao diện hiển thị trạng thái giao dịch được thiết kế dịu m
       "isRead": false,
       "readAt": "datetime (nullable)",
       "createdAt": "datetime"
-    }
-  }
-}
-```
-
----
-
-## STREAMING Module (Token-based)
-
-> Response **không bọc** ApiResponseDto (đánh dấu `@IgnoreResponseWrapping`). Trả raw HLS content.
-
-### Playback Request
-
-| STT | Chức năng    | Method | Path                                                       | Auth | Response          |
-| --- | ------------ | ------ | ---------------------------------------------------------- | ---- | ----------------- |
-| 1   | Play movie   | POST   | `/api/v1/movies/{movieSlug}/play`                          | User | PlayContentResult |
-| 2   | Play episode | POST   | `/api/v1/movies/{movieSlug}/episodes/{episodeNumber}/play` | User | PlayContentResult |
-
-**Response DTO:**
-
-```json
-{
-  "playContent": {
-    "response": {
-      "contentId": "string (movie/episode UUID)",
-      "contentType": "MOVIE | EPISODE",
-      "playbackUrl": "/api/v1/stream/{contentId}/master.m3u8",
-      "playbackToken": "string (HMAC token, TTL 300s)",
-      "resumePositionSeconds": 120
-    }
-  }
-}
-```
-
-### HLS Stream Proxy
-
-| STT | Chức năng       | Method | Path                                         | Auth       | Response                      |
-| --- | --------------- | ------ | -------------------------------------------- | ---------- | ----------------------------- |
-| 1   | Master playlist | GET    | `/api/v1/stream/{contentId}/master.m3u8`     | ?token=... | HLS playlist (text)           |
-| 2   | Segment/variant | GET    | `/api/v1/stream/{contentId}/segments/{path}` | ?token=... | HLS variant playlist hoặc .ts |
-
-> Frontend dùng HLS.js hoặc native player, truyền `playbackUrl + "?token=" + playbackToken` làm source URL.
-
----
-
-## PUBLIC EPISODE Module
-
-| STT | Chức năng     | Method | Path                                  | Auth   | Response                    |
-| --- | ------------- | ------ | ------------------------------------- | ------ | --------------------------- |
-| 1   | Danh sách tập | GET    | `/api/v1/movies/{movieSlug}/episodes` | Public | List\<PublicEpisodeResult\> |
-
-**Response DTO:**
-
-```json
-{
-  "publicEpisode": {
-    "response": {
-      "episodeNumber": 1,
-      "title": "string",
-      "description": "string",
-      "duration": 45,
-      "thumbnailUrl": "string (presigned URL)",
-      "status": "VideoStatus enum",
-      "airDate": "date"
     }
   }
 }
@@ -1431,14 +1571,39 @@ Chấm **sao, thang 1–5, số nguyên**. Mỗi người chỉ có **một** đ
 
 ---
 
-## REPORT Module (User & Admin) — chưa implement
+## REPORT Module (User & Admin)
 
-| STT | Chức năng       | Method | Path                                    | Auth  | Request                                    | Response                | Note       |
-| --- | --------------- | ------ | --------------------------------------- | ----- | ------------------------------------------ | ----------------------- | ---------- |
-| 1   | Create report   | POST   | `/api/v1/reports`                       | User  | targetType, targetId, reason, description? | ReportDetail            | User only  |
-| 2   | Get my reports  | GET    | `/api/v1/reports/me?page=0&limit=20`    | User  | page, limit                                | ReportList + pagination | User only  |
-| 3   | Get all reports | GET    | `/api/v1/admin/reports?page=0&limit=20` | Admin | page, limit, status?, targetType?          | ReportList + pagination | Admin only |
-| 4   | Resolve report  | PATCH  | `/api/v1/admin/reports/{id}/resolve`    | Admin | status, adminNote?                         | ReportDetail            | Admin only |
+| STT | Chức năng       | Method | Path                                 | Auth  | Request                                  | Response                   | Note                          |
+| --- | --------------- | ------ | ------------------------------------ | ----- | ---------------------------------------- | -------------------------- | ----------------------------- |
+| 1   | Tạo báo cáo     | POST   | `/api/v1/reports`                    | User  | CreateReportRequest                      | ReportResult               | Báo phim, bình luận hoặc user |
+| 2   | Báo cáo của tôi | GET    | `/api/v1/reports/me`                 | User  | PageQueryParamDto                        | PageResult\<ReportResult\> |
+| 3   | Danh sách admin | GET    | `/api/v1/admin/reports`              | Admin | PageQueryParamDto + status?, targetType? | PageResult\<ReportResult\> |
+| 4   | Xử lý báo cáo   | PATCH  | `/api/v1/admin/reports/{id}/resolve` | Admin | ResolveReportRequest                     | ReportResult               | status và adminNote?          |
+
+`CreateReportRequest`: `{ "targetType": "MOVIE|COMMENT|USER", "targetId": "string", "reason": "SPAM|INAPPROPRIATE|COPYRIGHT|BROKEN_CONTENT|OTHER", "description": "string|null" }`.
+`ResolveReportRequest`: `{ "status": "REVIEWING|RESOLVED|REJECTED", "adminNote": "string|null" }`.
+Danh sách admin nhận một DTO query duy nhất gồm `page`, `limit`, `search`, `sortBy`, `sortDir`, `status` và `targetType`.
+
+---
+
+## STATISTICS MODULE
+
+| Chức năng           | Method | Path                      | Auth  | Query                                 | Response               |
+| ------------------- | ------ | ------------------------- | ----- | ------------------------------------- | ---------------------- |
+| Tổng quan thống kê | GET    | `/api/v1/admin/statistics` | Admin | `fromDate?`, `toDate?` (`YYYY-MM-DD`) | `StatisticsResult` |
+
+```json
+{
+  "users": 0,
+  "movies": 0,
+  "episodes": 0,
+  "pendingReports": 0,
+  "qualifiedViews": 0,
+  "netRevenue": 0.0
+}
+```
+
+`qualifiedViews` áp dụng khoảng ngày; số users/movies/episodes và pendingReports là số liệu hiện tại.
 
 ---
 
@@ -1562,6 +1727,53 @@ Authorization: Bearer <accessToken>
 ## Cập nhật lịch sử
 
 Ghi cập nhật mới dưới đây (thứ tự mới nhất → cũ nhất)
+
+### 2026-12-26 - v5.1 - Đổi tên API thống kê tổng quan
+
+- Đổi `GET /api/v1/admin/dashboard` thành `GET /api/v1/admin/statistics`.
+- Đổi response DTO từ `AdminDashboardResult` thành `StatisticsResult`.
+
+### 2026-12-24 - v5.0 - Đồng bộ endpoint và kiểu response với controller hiện tại
+
+- Xóa endpoint không tồn tại `GET /api/v1/admin/auth/me`; profile admin dùng `/api/v1/admin/account/me`.
+- Đổi các danh sách đang ghi `List` hoặc `GenreList` sang `PageResult` theo controller thực tế: genre, membership plan, public episode, favorite, watch history, payment my-orders, notification và session.
+- Bổ sung đầy đủ 5 endpoint profile admin trong ACCOUNT module.
+- Sửa ví dụ doanh thu theo `PlanRevenueItem` hiện tại: `planId`, `planName`, `revenue`, `orderCount`.
+- Bổ sung API Flow từ Account/Session đến Movie/Episode, Favorite/History, Membership/Payment, Refund, Notification, Comment/Rating và Report/Statistics.
+
+### 2026-12-24 - v4.9 - Đồng bộ lại hợp đồng với controller hiện tại
+
+- Report đã triển khai: bỏ trạng thái “chưa implement”; request/response dùng `CreateReportRequest`, `ResolveReportRequest`, `ReportResult` và `PageResult<ReportResult>` đúng với controller.
+- Thêm hợp đồng thống kê admin `GET /api/v1/admin/statistics` với query `fromDate`, `toDate` và sáu trường kết quả hiện tại.
+- Cập nhật quản lý phiên cho cả user và admin. Danh sách có phân trang; DTO hiện tại dùng `sessionId`, `userAgent`, `ipAddress`, `admin`, `current`, `lastUsedAt`, `createdAt`, `expiresAt`.
+- Sửa phần hướng dẫn đổi mật khẩu theo ngưỡng user/admin đang áp dụng.
+
+### 2026-12-14 - MVP backend
+
+- Report gồm `POST /api/v1/reports`, `GET /api/v1/reports/me`, `GET /api/v1/admin/reports`, `PATCH /api/v1/admin/reports/{id}/resolve`.
+- Playback `POST /api/v1/movies/{slug}/play` và play episode trả thêm `playbackSessionId` khi media có duration được xác nhận. Gửi `playbackSessionId` trong `POST /api/v1/me/watch-history/progress`; request cũ thiếu ID vẫn cập nhật lịch sử nhưng không cộng view. Một session chỉ cộng một lượt sau ngưỡng xem hợp lệ; với series, mỗi tập hợp lệ cộng một lượt vào tập và series.
+- `GET /api/v1/admin/statistics?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` trả `users`, `movies`, `episodes`, `pendingReports`, `qualifiedViews`, `netRevenue`. `qualifiedViews` đếm session đủ điều kiện trong khoảng ngày; các tổng nội dung là số hiện tại.
+- Membership hết hạn được chuyển inactive theo job `MEMBERSHIP_EXPIRY_CRON`; playback vẫn kiểm tra hạn trực tiếp. `PATCH /api/v1/admin/users/{id}/ban` giữ body `{ "banned": true|false }` và phát email thông báo sau khi cập nhật thành công.
+- `GET /api/v1/movies/featured?trendingLimit=10` vẫn cung cấp danh sách trending/top 10 cho client.
+
+### 2026-11-10 - v4.2 - Payment Lifecycle, Admin Payment & Refund 3NF
+
+- **Bổ sung API User:**
+  - `POST /api/v1/payments/{transactionCode}/cancel`: Cho phép người dùng chủ động hủy đơn thanh toán đang chờ (`PENDING`). Luôn trả về HTTP 200 OK kể cả khi đơn đã thanh toán hoặc đã hủy để đảm bảo F12 không bị đỏ lỗi.
+  - Cập nhật DTO `PaymentOrderResult`: Bổ sung `gateway`, `durationDays`, `failureReason`, `requestedAt`, `completedAt`, `failedAt`, `cancelledAt`, `refundedAt`, `refundedAmount`.
+- **Bổ sung Module Admin Payment (`/api/v1/admin/payments`):**
+  - `GET /api/v1/admin/payments`: Danh sách đơn thanh toán có phân trang và lọc đa tiêu chí (`RequestAdminPaymentDto` kế thừa `PageQueryParamDto`).
+  - `GET /api/v1/admin/payments/{id}`: Xem chi tiết đơn thanh toán kèm thông tin User, Plan và lịch sử các lần hoàn tiền.
+  - `POST /api/v1/admin/payments/{id}/sync`: Đồng bộ thủ công trạng thái trực tiếp từ PayOS.
+  - `POST /api/v1/admin/payments/{id}/cancel`: Admin hủy đơn treo quá hạn hoặc theo khiếu nại.
+  - `GET /api/v1/admin/payments/statistics`: Báo cáo doanh thu gộp (Gross), tiền hoàn (Refunded), doanh thu thuần (Net), tỷ lệ giao dịch thành công.
+- **Bổ sung Module Admin Refund (`/api/v1/admin/refunds`) chuẩn 3NF:**
+  - `GET /api/v1/admin/refunds`: Lọc và phân trang danh sách phiếu hoàn tiền.
+  - `POST /api/v1/admin/refunds/request`: Tạo phiếu hoàn tiền mới cho đơn đã thanh toán.
+  - `POST /api/v1/admin/refunds/{id}/process`: Xác nhận đã chuyển khoản cho khách $\rightarrow$ tự động trừ lùi/thu hồi Membership VIP và gửi thông báo.
+  - `POST /api/v1/admin/refunds/{id}/cancel`: Hủy/Từ chối phiếu hoàn tiền mà không ảnh hưởng đơn gốc.
+- **Cập nhật Enums:** Bổ sung `REFUNDED` vào `PaymentOrderStatus`; thêm enum `RefundStatus` (`REQUESTED, PROCESSING, COMPLETED, CANCELLED, REJECTED`).
+- **Quy chuẩn Frontend:** Không sử dụng axios (dùng native `fetch`), thiết kế bảng màu Soft Contrast dịu mắt cho các trạng thái giao dịch.
 
 ### 2026-10-23 - v4.7 - Gói VIP của tôi + Xoá lịch sử xem + Lịch sử đơn hàng + Cờ VIP/Favorite
 
@@ -1710,11 +1922,11 @@ Kết quả chỉ nằm **trong** danh sách yêu thích / lịch sử xem của
 
 #### Endpoint MỚI — Quản lý thiết bị đang đăng nhập
 
-| Endpoint                               | Method | Auth | Response              |
-| -------------------------------------- | ------ | ---- | --------------------- |
-| `/api/v1/account/sessions`             | GET    | User | `List<SessionResult>` |
-| `/api/v1/account/sessions/{sessionId}` | DELETE | User | 204 No Content        |
-| `/api/v1/account/sessions/other`       | DELETE | User | 204 No Content        |
+| Endpoint                               | Method | Auth | Response                    |
+| -------------------------------------- | ------ | ---- | --------------------------- |
+| `/api/v1/account/sessions`             | GET    | User | `PageResult<SessionResult>` |
+| `/api/v1/account/sessions/{sessionId}` | DELETE | User | 204 No Content              |
+| `/api/v1/account/sessions/other`       | DELETE | User | 204 No Content              |
 
 **`SessionResult`:**
 
@@ -1806,25 +2018,6 @@ Luồng "login → nếu `email_not_verified` thì chuyển sang màn nhập OTP
 - Mỗi phiên đăng nhập nay được gắn `session_id` cố định (giữ nguyên qua mọi lần refresh) cùng `user_agent`, `ip_address`, `last_used_at` — chuẩn bị cho tính năng **Quản lý phiên đăng nhập** (liệt kê thiết bị, đăng xuất từ xa). Endpoint cho tính năng này **chưa có**, sẽ bổ sung sau.
 - Refresh token của kênh admin không còn dùng được ở `POST /api/v1/auth/refresh-token` và ngược lại — trả `refresh_token_revoked` (401).
 - Refresh token hết hạn được dọn tự động hằng ngày lúc 02:30.
-
-### 2026-11-10 - v4.2 - Payment Lifecycle, Admin Payment & Refund 3NF
-
-- **Bổ sung API User:**
-  - `POST /api/v1/payments/{transactionCode}/cancel`: Cho phép người dùng chủ động hủy đơn thanh toán đang chờ (`PENDING`). Luôn trả về HTTP 200 OK kể cả khi đơn đã thanh toán hoặc đã hủy để đảm bảo F12 không bị đỏ lỗi.
-  - Cập nhật DTO `PaymentOrderResult`: Bổ sung `gateway`, `durationDays`, `failureReason`, `requestedAt`, `completedAt`, `failedAt`, `cancelledAt`, `refundedAt`, `refundedAmount`.
-- **Bổ sung Module Admin Payment (`/api/v1/admin/payments`):**
-  - `GET /api/v1/admin/payments`: Danh sách đơn thanh toán có phân trang và lọc đa tiêu chí (`RequestAdminPaymentDto` kế thừa `PageQueryParamDto`).
-  - `GET /api/v1/admin/payments/{id}`: Xem chi tiết đơn thanh toán kèm thông tin User, Plan và lịch sử các lần hoàn tiền.
-  - `POST /api/v1/admin/payments/{id}/sync`: Đồng bộ thủ công trạng thái trực tiếp từ PayOS.
-  - `POST /api/v1/admin/payments/{id}/cancel`: Admin hủy đơn treo quá hạn hoặc theo khiếu nại.
-  - `GET /api/v1/admin/payments/statistics`: Báo cáo doanh thu gộp (Gross), tiền hoàn (Refunded), doanh thu thuần (Net), tỷ lệ giao dịch thành công.
-- **Bổ sung Module Admin Refund (`/api/v1/admin/refunds`) chuẩn 3NF:**
-  - `GET /api/v1/admin/refunds`: Lọc và phân trang danh sách phiếu hoàn tiền.
-  - `POST /api/v1/admin/refunds/request`: Tạo phiếu hoàn tiền mới cho đơn đã thanh toán.
-  - `POST /api/v1/admin/refunds/{id}/process`: Xác nhận đã chuyển khoản cho khách $\rightarrow$ tự động trừ lùi/thu hồi Membership VIP và gửi thông báo.
-  - `POST /api/v1/admin/refunds/{id}/cancel`: Hủy/Từ chối phiếu hoàn tiền mà không ảnh hưởng đơn gốc.
-- **Cập nhật Enums:** Bổ sung `REFUNDED` vào `PaymentOrderStatus`; thêm enum `RefundStatus` (`REQUESTED, PROCESSING, COMPLETED, CANCELLED, REJECTED`).
-- **Quy chuẩn Frontend:** Không sử dụng axios (dùng native `fetch`), thiết kế bảng màu Soft Contrast dịu mắt cho các trạng thái giao dịch.
 
 ### 2026-09-07 - v4.1 - Auth Security Hardening
 
