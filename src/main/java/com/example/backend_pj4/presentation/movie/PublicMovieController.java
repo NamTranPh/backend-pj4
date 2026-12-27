@@ -24,6 +24,7 @@ import com.example.backend_pj4.domain.repository.filter.MovieFilter;
 import com.example.backend_pj4.infrastructure.security.AppUserDetails;
 import com.example.backend_pj4.presentation.common.request.PageableFactory;
 import com.example.backend_pj4.presentation.movie.request.RequestPublicMovieDto;
+import com.example.backend_pj4.presentation.movie.request.RequestFeaturedMoviesDto;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -60,12 +61,12 @@ public class PublicMovieController {
 
     @Operation(summary = "Lấy 3 khối phim nổi bật cho trang chủ: mới nhất, thịnh hành, điểm cao. Quyền truy cập: Public (Công khai).")
     @GetMapping("/featured")
-    public FeaturedMoviesResult featured(
-            @RequestParam(defaultValue = "10") int heroLimit,
-            @RequestParam(defaultValue = "10") int trendingLimit,
-            @RequestParam(defaultValue = "10") int topRatedLimit
-    ) {
-        return getFeaturedMoviesQuery.execute(heroLimit, trendingLimit, topRatedLimit);
+    public FeaturedMoviesResult featured(@ParameterObject @ModelAttribute RequestFeaturedMoviesDto query) {
+        return getFeaturedMoviesQuery.execute(
+                query.getHeroLimit(),
+                query.getTrendingLimit(),
+                query.getTopRatedLimit(),
+                query.getType());
     }
 
     @Operation(summary = "Lấy thông tin chi tiết phim theo đường dẫn Slug. Quyền truy cập: Public (Công khai).")

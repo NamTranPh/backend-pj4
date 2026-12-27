@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import com.example.backend_pj4.common.constants.enums.VideoVisibility;
+import com.example.backend_pj4.common.constants.enums.MovieType;
 import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.domain.model.Movie;
@@ -126,8 +127,8 @@ public class JpaMovieRepositoryAdapter implements MovieRepository {
     }
 
     @Override
-    public List<Movie> findTrendingPublic(int limit) {
-        return movieJpaRepository.findTrendingPublic(limit)
+    public List<Movie> findTrendingPublic(int limit, MovieType type) {
+        return movieJpaRepository.findTrendingPublic(limit, type == null ? null : type.name())
                 .stream()
                 .map(moviePersistenceMapper::toListDomain)
                 .toList();

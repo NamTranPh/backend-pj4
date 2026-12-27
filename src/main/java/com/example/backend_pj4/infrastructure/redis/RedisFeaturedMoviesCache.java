@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import com.example.backend_pj4.application.dto.movie.FeaturedMoviesResult;
 import com.example.backend_pj4.application.port.out.FeaturedMoviesCache;
+import com.example.backend_pj4.common.constants.enums.MovieType;
 import com.example.backend_pj4.infrastructure.config.properties.CacheProperties;
 import com.example.backend_pj4.infrastructure.config.properties.RedisKeyProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,9 +40,9 @@ public class RedisFeaturedMoviesCache implements FeaturedMoviesCache {
     }
 
     @Override
-    public Optional<FeaturedMoviesResult> get(int heroLimit, int trendingLimit, int topRatedLimit) {
+    public Optional<FeaturedMoviesResult> get(int heroLimit, int trendingLimit, int topRatedLimit, MovieType type) {
         try {
-            String json = redisTemplate.opsForValue().get(key(heroLimit, trendingLimit, topRatedLimit));
+            String json = redisTemplate.opsForValue().get(key(heroLimit, trendingLimit, topRatedLimit, type));
             if (json == null) {
                 return Optional.empty();
             }
@@ -54,10 +55,10 @@ public class RedisFeaturedMoviesCache implements FeaturedMoviesCache {
     }
 
     @Override
-    public void put(int heroLimit, int trendingLimit, int topRatedLimit, FeaturedMoviesResult value) {
+    public void put(int heroLimit, int trendingLimit, int topRatedLimit, MovieType type, FeaturedMoviesResult value) {
         try {
             redisTemplate.opsForValue().set(
-                    key(heroLimit, trendingLimit, topRatedLimit),
+                    key(heroLimit, trendingLimit, topRatedLimit, type),
                     objectMapper.writeValueAsString(value),
                     cacheProperties.getFeaturedMoviesTtl());
         } catch (Exception e) {
@@ -65,8 +66,9 @@ public class RedisFeaturedMoviesCache implements FeaturedMoviesCache {
         }
     }
 
-    private String key(int heroLimit, int trendingLimit, int topRatedLimit) {
-        return redisKeyProperties.getPrefix() + ":movie:featured:v1:"
-                + heroLimit + ":" + trendingLimit + ":" + topRatedLimit;
+    private String key(int heroLimit, int trendingLimit, int topRatedLimit, MovieType type) {
+        return redisKeyProperties.getPrefix() + ":movie:featured:v2:"
+                + heroLimit + ":" + trendingLimit + ":" + topRatedLimit + ":"
+                + (type == null ? "ALL" : type.name());
     }
 }

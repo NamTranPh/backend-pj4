@@ -12,6 +12,7 @@ import com.example.backend_pj4.application.dto.movie.MovieResult;
 import com.example.backend_pj4.application.mapper.MovieResultMapper;
 import com.example.backend_pj4.application.port.in.movie.GetFeaturedMoviesQuery;
 import com.example.backend_pj4.application.port.out.FeaturedMoviesCache;
+import com.example.backend_pj4.common.constants.enums.MovieType;
 import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.CommentRepository;
 import com.example.backend_pj4.domain.repository.MovieRepository;
@@ -43,22 +44,22 @@ public class GetFeaturedMoviesQueryHandler implements GetFeaturedMoviesQuery {
 
     @Override
     @Transactional(readOnly = true)
-    public FeaturedMoviesResult execute(int heroLimit, int trendingLimit, int topRatedLimit) {
+    public FeaturedMoviesResult execute(int heroLimit, int trendingLimit, int topRatedLimit, MovieType type) {
         int hero = clamp(heroLimit);
         int trending = clamp(trendingLimit);
         int topRated = clamp(topRatedLimit);
 
-        Optional<FeaturedMoviesResult> cached = featuredMoviesCache.get(hero, trending, topRated);
+        Optional<FeaturedMoviesResult> cached = featuredMoviesCache.get(hero, trending, topRated, type);
         if (cached.isPresent()) {
             return cached.get();
         }
 
         FeaturedMoviesResult result = new FeaturedMoviesResult(
                 map(movieRepository.findNewestPublic(hero)),
-                map(movieRepository.findTrendingPublic(trending)),
+                map(movieRepository.findTrendingPublic(trending, type)),
                 map(movieRepository.findTopRatedPublic(topRated))
         );
-        featuredMoviesCache.put(hero, trending, topRated, result);
+        featuredMoviesCache.put(hero, trending, topRated, type, result);
         return result;
     }
 

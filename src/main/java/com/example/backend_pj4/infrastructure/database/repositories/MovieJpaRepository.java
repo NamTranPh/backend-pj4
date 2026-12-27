@@ -110,10 +110,11 @@ public interface MovieJpaRepository
                             WHERE deleted_at IS NULL
                               AND status = 'READY'
                               AND visibility = 'PUBLIC'
+                              AND (:movieType IS NULL OR movie_type = :movieType)
                             ORDER BY COALESCE(rating, 0) * LN(COALESCE(view_count, 0) + 1) DESC, created_at DESC
                             LIMIT :limit
                         """, nativeQuery = true)
-        List<MovieJpaEntity> findTrendingPublic(@Param("limit") int limit);
+        List<MovieJpaEntity> findTrendingPublic(@Param("limit") int limit, @Param("movieType") String movieType);
 
         @Query("""
                             SELECT m FROM MovieJpaEntity m

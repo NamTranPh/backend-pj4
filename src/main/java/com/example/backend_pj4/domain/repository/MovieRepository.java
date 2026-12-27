@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
+import com.example.backend_pj4.common.constants.enums.MovieType;
 import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.filter.MovieFilter;
 
@@ -27,7 +28,7 @@ public interface MovieRepository {
     /** Phim mới nhất, dùng cho trang chủ. */
     List<Movie> findNewestPublic(int limit);
     /** Phim thịnh hành theo điểm rating * ln(viewCount + 1). */
-    List<Movie> findTrendingPublic(int limit);
+    List<Movie> findTrendingPublic(int limit, MovieType type);
     /** Phim điểm đánh giá cao nhất. */
     List<Movie> findTopRatedPublic(int limit);
     void deleteById(String id);
