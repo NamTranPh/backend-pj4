@@ -28,15 +28,15 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
 
         boolean active = user.getAccountStatus() == AccountStatus.ACTIVE;
-        return org.springframework.security.core.userdetails.User.builder()
-                .username(user.getEmail())
-                .password(user.getPassword())
-                .authorities(getAuthorities(user))
-                .accountExpired(false)
-                .accountLocked(!active)
-                .credentialsExpired(false)
-                .disabled(!active)
-                .build();
+        boolean banned = Boolean.TRUE.equals(user.getIsBanned());
+        return new AppUserDetails(
+                user.getId(),
+                user.getEmail(),
+                user.getPassword(),
+                active,
+                !banned,
+                getAuthorities(user),
+                user.getTokenVersion() != null ? user.getTokenVersion() : 0);
     }
 
     private Collection<? extends GrantedAuthority> getAuthorities(UserJpaEntity user) {

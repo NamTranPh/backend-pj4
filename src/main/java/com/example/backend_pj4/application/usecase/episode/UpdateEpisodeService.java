@@ -18,7 +18,8 @@ public class UpdateEpisodeService implements UpdateEpisodeUseCase {
     private final EpisodeRepository episodeRepository;
     private final EpisodeResultMapper episodeResultMapper;
 
-    public UpdateEpisodeService(EpisodeRepository episodeRepository, EpisodeResultMapper episodeResultMapper) {
+    public UpdateEpisodeService(EpisodeRepository episodeRepository,
+                                EpisodeResultMapper episodeResultMapper) {
         this.episodeRepository = episodeRepository;
         this.episodeResultMapper = episodeResultMapper;
     }
@@ -26,7 +27,7 @@ public class UpdateEpisodeService implements UpdateEpisodeUseCase {
     @Override
     @Transactional
     public EpisodeResult execute(UpdateEpisodeCommand command) {
-        Episode episode = episodeRepository.findById(command.id())
+        Episode episode = episodeRepository.lockById(command.id())
                 .orElseThrow(() -> new CustomException(ErrorCode.EPISODE_NOT_FOUND));
 
         if (!episode.getMovieId().equals(command.movieId())) {
@@ -52,6 +53,10 @@ public class UpdateEpisodeService implements UpdateEpisodeUseCase {
         }
         if (command.airDate() != null) {
             builder.airDate(command.airDate());
+        }
+
+        if (command.thumbnailUrl() != null && !command.thumbnailUrl().equals(episode.getThumbnailUrl())) {
+            builder.thumbnailUrl(command.thumbnailUrl());
         }
 
         Episode saved = episodeRepository.save(builder.build());

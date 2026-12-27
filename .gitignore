@@ -36,15 +36,14 @@ build/
 .env
 *.env
 
-/plan
+docs/
+plan/
 
 .agents/
 CLAUDE.md
 AGENTS_CLEAN_ARCHITECTURE.md
 AGENTS_HISTORY.md
 AGENTS.md
-database.md
-fe_api.md
 AGENTS_CLEAN_ARCHITECTURE_SUMMARY.md
 REFACTOR_GUIDE_STEP_BY_STEP.md
 RULES_INDEX.md

@@ -12,7 +12,7 @@ spring:
       enabled: always
 
   flyway:
-    enabled: false # Dùng tạo bảng bằng flyway đọc file resources/database/migration/ .sql tạo csdl chưa dùng
+    enabled: false # Tắt. Khi bật: dùng db/migration (V1 baseline + V2...) và chuyển ddl-auto sang validate
 
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:movie_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
@@ -47,9 +47,15 @@ spring:
       max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:5000MB}
 
   jpa:
+    # false theo AGENTS.md §13: mặc định của Spring Boot là true, giữ session mở suốt request
+    # nên lazy loading ở tầng view vẫn chạy được và che mất chỗ nạp dữ liệu thiếu. Tắt đi thì
+    # chỗ nào nạp thiếu sẽ lộ ngay bằng LazyInitializationException thay vì âm thầm bắn thêm query.
+    open-in-view: false
     hibernate:
-      ddl-auto: update #   Khi đã dùng Flyway để quản lý schema => không dùng update nữa. dung lan 2 validate hoặc lan dau none
-    show-sql: false # True -> Hibernate show SQL — mỗi lần JPA query DB nó in ra câu SQL, False thì tắt đi
+      # production đặt JPA_DDL_AUTO=validate (AGENTS.md §33 cấm update ở production)
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    # bật JPA_SHOW_SQL=true khi cần đếm số câu truy vấn thật
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
@@ -68,32 +74,92 @@ jwt:
   expiration: ${JWT_ACCESS_EXPIRATION:900000}
   refresh-expiration: ${JWT_REFRESH_EXPIRATION:2592000000}
   issuer: ${JWT_ISSUER:http://localhost:3004}
-  enable-bearer-fallback: ${JWT_ENABLE_BEARER_FALLBACK:true}
+  reuse-grace-seconds: ${JWT_REUSE_GRACE_SECONDS:10}
 
 auth:
   cookie:
-    access-name: ${AUTH_ACCESS_COOKIE_NAME:access_token}
     refresh-name: ${AUTH_REFRESH_COOKIE_NAME:refresh_token}
     domain: ${AUTH_COOKIE_DOMAIN:}
     secure: ${AUTH_COOKIE_SECURE:false}
     same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
-    path: ${AUTH_COOKIE_PATH:/}
+
     refresh-path: ${AUTH_REFRESH_COOKIE_PATH:/api/v1/auth}
     admin-refresh-name: ${AUTH_ADMIN_REFRESH_COOKIE_NAME:admin_refresh_token}
-    admin-refresh-path: ${AUTH_ADMIN_REFRESH_COOKIE_PATH:/api/v1/admin/auth}
+    admin-refresh-path: ${AUTH_ADMIN_REFRESH_COOKIE_PATH:/api/v1/admin}
   otp:
     length: ${AUTH_OTP_LENGTH:6}
     ttl-minutes: ${AUTH_OTP_TTL_MINUTES:5}
     resend-cooldown-seconds: ${AUTH_OTP_RESEND_COOLDOWN_SECONDS:60}
     max-attempts: ${AUTH_OTP_MAX_ATTEMPTS:5}
     pepper: ${AUTH_OTP_PEPPER:dev-only-otp-pepper}
+  password:
+    # Admin do quản trị viên tự tạo nên giữ ngưỡng cơ bản; đăng ký công khai siết chặt hơn
+    min-length-user: ${AUTH_PASSWORD_MIN_LENGTH_USER:8}
+    min-length-admin: ${AUTH_PASSWORD_MIN_LENGTH_ADMIN:6}
+  rate-limit:
+    enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+    max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:20}
+    window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
   login:
     max-failures: ${AUTH_LOGIN_MAX_FAILURES:6}
     failure-window-minutes: ${AUTH_LOGIN_FAILURE_WINDOW_MINUTES:10}
     lock-minutes: ${AUTH_LOGIN_LOCK_MINUTES:10}
 
+# PayOS và phát video HLS.
+# Thiếu section này thì @ConfigurationProperties(prefix = "app.payos") và "app.playback" không
+# nhận được gì từ .env: biến PAYOS_CLIENT_ID chỉ map được tới payos.client-id, thiếu tiền tố "app.".
+app:
+  jobs:
+    video-processing-recovery-delay-ms: ${VIDEO_PROCESSING_RECOVERY_DELAY_MS:900000}
+    video-processing-recovery-initial-delay-ms: ${VIDEO_PROCESSING_RECOVERY_INITIAL_DELAY_MS:60000}
+    upload-session-cleanup-cron: ${UPLOAD_SESSION_CLEANUP_CRON:0 0 2 * * *}
+    refresh-token-cleanup-cron: ${REFRESH_TOKEN_CLEANUP_CRON:0 30 2 * * *}
+    otp-cleanup-cron: ${OTP_CLEANUP_CRON:0 0 3 * * *}
+    orphan-media-cleanup-cron: ${ORPHAN_MEDIA_CLEANUP_CRON:0 0 2 * * *}
+  membership:
+    expiry-cron: ${MEMBERSHIP_EXPIRY_CRON:0 5 0 * * *}
+  publication:
+    poll-ms: ${VIDEO_PUBLICATION_POLL_MS:5000}
+    worker-lease: ${VIDEO_PUBLICATION_WORKER_LEASE:5m}
+  transcode:
+    # auto: thử NVENC (NVIDIA) -> AMF (AMD) -> libx264. Có thể ép: nvenc | amf | libx264.
+    ffmpeg-path: ${TRANSCODE_FFMPEG_PATH:ffmpeg}
+    ffprobe-path: ${TRANSCODE_FFPROBE_PATH:ffprobe}
+    encoder: ${TRANSCODE_ENCODER:auto}
+    nvenc-preset: ${TRANSCODE_NVENC_PRESET:p4}
+    nvenc-cq: ${TRANSCODE_NVENC_CQ:21}
+    libx264-preset: ${TRANSCODE_LIBX264_PRESET:veryfast}
+    parallelism: ${TRANSCODE_PARALLELISM:3}
+    variant-threads: ${TRANSCODE_VARIANT_THREADS:4}
+  payos:
+    client-id: ${PAYOS_CLIENT_ID:}
+    api-key: ${PAYOS_API_KEY:}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:}
+    base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+    return-url: ${PAYOS_RETURN_URL:http://localhost:5173/payment/success}
+    cancel-url: ${PAYOS_CANCEL_URL:http://localhost:5173/payment/cancel}
+    payment-link-ttl-minutes: ${PAYOS_PAYMENT_LINK_TTL_MINUTES:15}
+    reconcile-interval-ms: ${PAYOS_RECONCILE_INTERVAL_MS:300000}
+    reconcile-batch-limit: ${PAYOS_RECONCILE_BATCH_LIMIT:100}
+    reconcile-lookback-hours: ${PAYOS_RECONCILE_LOOKBACK_HOURS:720}
+  cache:
+    # TTL khong phai co che lam moi du lieu: co binh luan moi thi version key tang len va cache
+    # cu thanh mo coi ngay. TTL chi de nhung khoa mo coi do tu chet.
+    comment-list-ttl: ${COMMENT_LIST_CACHE_TTL:60s}
+    rating-summary-ttl: ${RATING_SUMMARY_CACHE_TTL:300s}
+    featured-movies-ttl: ${FEATURED_MOVIES_CACHE_TTL:60s}
+    like-flush-interval-ms: ${LIKE_FLUSH_INTERVAL_MS:300000}
+  playback:
+    view-threshold-seconds: ${PLAYBACK_VIEW_THRESHOLD_SECONDS:30}
+    session-ttl: ${PLAYBACK_SESSION_TTL:6h}
+    raw-preview-ttl-seconds: ${RAW_PREVIEW_TTL_SECONDS:900}
+    # Để rỗng chứ không đặt giá trị giả: rỗng thì ConfigurationWarningLogger báo ngay,
+    # còn giá trị giả sẽ ký token bằng khoá ai cũng đoán được.
+    token-secret: ${PLAYBACK_TOKEN_SECRET:}
+    token-ttl-seconds: ${PLAYBACK_TOKEN_TTL_SECONDS:300}
+
 cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000}
 
 redis:
   key:
@@ -109,6 +175,7 @@ minio:
   bucket-processed: ${MINIO_BUCKET_PROCESSED:movie-processed}
   bucket-public: ${MINIO_BUCKET_PUBLIC:movie-public}
   bucket-avatar: ${MINIO_BUCKET_AVATAR:avatars}
+  bucket-actor: ${MINIO_BUCKET_ACTOR:actor-avatars}
 
 mail:
   from-address: ${MAIL_FROM_ADDRESS:no-reply@localhost}
@@ -122,7 +189,8 @@ management:
         include: health,info
   endpoint:
     health:
-      show-details: always # DEV: xem chi tiết từng thành phần. Prod nên đổi thành when-authorized
+      # production đặt ACTUATOR_HEALTH_DETAILS=when-authorized để không lộ chi tiết thành phần
+      show-details: ${ACTUATOR_HEALTH_DETAILS:always}
       show-components: always
 
 # Swagger Configuration
@@ -133,6 +201,8 @@ springdoc:
     path: /docs
     enabled: true
     operationsSorter: method
+    tags-sorter: alpha
+    operations-sorter: alpha
 
 logging:
   level:

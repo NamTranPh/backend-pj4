@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import com.example.backend_pj4.application.dto.actor.MovieActorResult;
 import com.example.backend_pj4.application.dto.episode.EpisodeResult;
 import com.example.backend_pj4.application.dto.genre.GenreResult;
 import com.example.backend_pj4.application.dto.movie.MovieDetailResult;
@@ -16,14 +17,24 @@ import com.example.backend_pj4.domain.model.Movie;
 public class MovieResultMapper {
 
     private final StorageUrlResolver storageUrlResolver;
+    private final ActorResultMapper actorResultMapper;
 
-    public MovieResultMapper(StorageUrlResolver storageUrlResolver) {
+    public MovieResultMapper(StorageUrlResolver storageUrlResolver, ActorResultMapper actorResultMapper) {
         this.storageUrlResolver = storageUrlResolver;
+        this.actorResultMapper = actorResultMapper;
     }
 
     public MovieResult toResult(Movie movie) {
+        return toResult(movie, 0L, 0L);
+    }
+
+    public MovieResult toResult(Movie movie, Long ratingCount, Long commentCount) {
         List<GenreResult> genres = movie.getGenres() != null
                 ? movie.getGenres().stream().map(GenreResultMapper::toResult).toList()
+                : Collections.emptyList();
+
+        List<MovieActorResult> movieActors = movie.getMovieActors() != null
+                ? movie.getMovieActors().stream().map(actorResultMapper::toMovieActorResult).toList()
                 : Collections.emptyList();
 
         return new MovieResult(
@@ -35,7 +46,7 @@ public class MovieResultMapper {
                 movie.getReleaseYear(),
                 movie.getDuration(),
                 movie.getDirector(),
-                movie.getActors(),
+                movieActors,
                 movie.getCountry(),
                 movie.getLanguage(),
                 movie.getTrailerUrl(),
@@ -47,7 +58,12 @@ public class MovieResultMapper {
                 movie.getVisibility(),
                 movie.getIsPremium(),
                 movie.getIsFeatured(),
+                movie.getAgeRating(),
+                movie.getVideoQualities(),
+                movie.getAudioTracks(),
                 movie.getRating(),
+                ratingCount != null ? ratingCount : 0L,
+                commentCount != null ? commentCount : 0L,
                 movie.getViewCount(),
                 genres,
                 movie.getCreatedAt(),
@@ -56,8 +72,16 @@ public class MovieResultMapper {
     }
 
     public MovieDetailResult toDetailResult(Movie movie, List<EpisodeResult> episodes) {
+        return toDetailResult(movie, episodes, false);
+    }
+
+    public MovieDetailResult toDetailResult(Movie movie, List<EpisodeResult> episodes, Boolean isFavorite) {
         List<GenreResult> genres = movie.getGenres() != null
                 ? movie.getGenres().stream().map(GenreResultMapper::toResult).toList()
+                : Collections.emptyList();
+
+        List<MovieActorResult> movieActors = movie.getMovieActors() != null
+                ? movie.getMovieActors().stream().map(actorResultMapper::toMovieActorResult).toList()
                 : Collections.emptyList();
 
         String createdByName = movie.getCreatedBy() != null ? movie.getCreatedBy().getName() : null;
@@ -71,7 +95,7 @@ public class MovieResultMapper {
                 movie.getReleaseYear(),
                 movie.getDuration(),
                 movie.getDirector(),
-                movie.getActors(),
+                movieActors,
                 movie.getCountry(),
                 movie.getLanguage(),
                 movie.getTrailerUrl(),
@@ -83,6 +107,9 @@ public class MovieResultMapper {
                 movie.getVisibility(),
                 movie.getIsPremium(),
                 movie.getIsFeatured(),
+                movie.getAgeRating(),
+                movie.getVideoQualities(),
+                movie.getAudioTracks(),
                 movie.getRating(),
                 movie.getViewCount(),
                 movie.getRawFileKey(),
@@ -91,7 +118,8 @@ public class MovieResultMapper {
                 episodes,
                 createdByName,
                 movie.getCreatedAt(),
-                movie.getUpdatedAt()
+                movie.getUpdatedAt(),
+                Boolean.TRUE.equals(isFavorite)
         );
     }
 }

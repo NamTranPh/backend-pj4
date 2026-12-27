@@ -16,6 +16,26 @@ import com.example.backend_pj4.infrastructure.database.repositories.ReportJpaRep
 @Repository
 public class JpaReportRepositoryAdapter implements ReportRepository {
 
+    @Override
+    public Optional<Report> findByIdForUpdate(String id) {
+        return jpaRepository.findByIdForUpdate(id).map(mapper::toDomain);
+    }
+
+    @Override
+    public boolean existsOpen(String reporterId, ReportTargetType type, String targetId) {
+        return jpaRepository.existsByReporter_IdAndTargetTypeAndTargetIdAndStatusIn(reporterId, type, targetId,
+                List.of(ReportStatus.PENDING, ReportStatus.REVIEWING));
+    }
+
+    @Override
+    public com.example.backend_pj4.common.pagination.PageResult<Report> find(
+            com.example.backend_pj4.domain.repository.filter.ReportFilter filter,
+            com.example.backend_pj4.common.pagination.PageQuery query) {
+        return PageableMapper.toPageResult(jpaRepository.findAll(
+                com.example.backend_pj4.infrastructure.database.specifications.ReportSpecifications.matching(filter),
+                PageableMapper.toPageable(query)), mapper::toDomain);
+    }
+
     private final ReportJpaRepository jpaRepository;
     private final ReportPersistenceMapper mapper;
 

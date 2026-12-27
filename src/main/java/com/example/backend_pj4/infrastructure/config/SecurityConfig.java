@@ -8,6 +8,9 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -21,6 +24,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.example.backend_pj4.infrastructure.security.CustomUserDetailsService;
+import com.example.backend_pj4.infrastructure.security.IpRateLimitFilter;
 import com.example.backend_pj4.infrastructure.security.JwtAuthenticationFilter;
 import com.example.backend_pj4.infrastructure.config.properties.CorsProperties;
 
@@ -34,6 +38,7 @@ public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final IpRateLimitFilter ipRateLimitFilter;
     private final CorsProperties corsProperties;
 
     @Bean
@@ -48,8 +53,7 @@ public class SecurityConfig {
 
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
-        authProvider.setUserDetailsService(userDetailsService);
+        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
         return authProvider;
     }
@@ -60,18 +64,23 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Cho phép public các route client xem phim
-                        .requestMatchers(
-                                "/api/v1/auth/**",
+                        // Public API
+                        .requestMatchers(HttpMethod.GET,
                                 "/api/v1/movies/**",
                                 "/api/v1/genres/**",
+                                "/api/v1/membership-plans/**"
+                        )
+                        .permitAll()
+                        .requestMatchers(
+                                "/api/v1/auth/**",
+                                "/api/v1/stream/**",
+                                "/api/v1/payments/payos/webhook",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/actuator/health"
                         )
                         .permitAll()
                         .requestMatchers("/docs/**", "/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers(
                                 "/api/v1/admin/auth/login",
                                 "/api/v1/admin/auth/refresh-token",
@@ -81,7 +90,25 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Các API khác phải có token
                         .anyRequest().authenticated())
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding("UTF-8");
+                            response.getWriter().write("{\"success\":false,\"code\":\"unauthorized\",\"message\":\"Phiên đăng nhập không hợp lệ hoặc đã hết hạn\"}");
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding("UTF-8");
+                            response.getWriter().write("{\"success\":false,\"code\":\"access_denied\",\"message\":\"Bạn không có quyền truy cập tài nguyên này\"}");
+                        }))
                 .authenticationProvider(authenticationProvider())
+                // Cả hai cùng neo vào UsernamePasswordAuthenticationFilter — Spring Security chỉ
+                // nhận filter có trong bảng thứ tự chuẩn của nó làm mốc, không nhận filter tự viết.
+                // Neo ở đây (không neo sớm hơn) để CorsFilter đã chạy trước, nhờ vậy phản hồi 429
+                // vẫn có header CORS và trình duyệt đọc được mã lỗi thật thay vì báo lỗi CORS.
+                .addFilterBefore(ipRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

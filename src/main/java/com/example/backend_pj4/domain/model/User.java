@@ -21,9 +21,16 @@ public class User {
     private UserRole role;
     private Boolean emailVerified;
     private AccountStatus accountStatus;
+    private Boolean isBanned;
     private Integer failedLoginAttempts;
+    /**
+     * Tăng lên mỗi khi mật khẩu thay đổi. Access token mang claim `ver` khác giá trị này sẽ bị
+     * từ chối ngay, thay vì còn sống thêm tới 15 phút sau khi đổi mật khẩu.
+     */
+    private Integer tokenVersion;
     private LocalDateTime firstFailureAt;
     private LocalDateTime lockedUntil;
+    private LocalDateTime lastActiveAt;
     private LocalDateTime deletedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

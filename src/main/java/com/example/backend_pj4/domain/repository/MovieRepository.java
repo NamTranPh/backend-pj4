@@ -1,47 +1,36 @@
 package com.example.backend_pj4.domain.repository;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-
+import com.example.backend_pj4.common.pagination.PageQuery;
+import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.common.constants.enums.MovieType;
-import com.example.backend_pj4.common.constants.enums.VideoStatus;
-import com.example.backend_pj4.common.constants.enums.VideoVisibility;
 import com.example.backend_pj4.domain.model.Movie;
+import com.example.backend_pj4.domain.repository.filter.MovieFilter;
 
 public interface MovieRepository {
+    int incrementViewCount(String id);
     Movie save(Movie movie);
+    PageResult<Movie> find(MovieFilter filter, PageQuery query);
     Optional<Movie> findById(String id);
+    Optional<Movie> lockById(String id);
+    List<Movie> findByIds(Collection<String> ids);
     Optional<Movie> findBySlug(String slug);
     boolean existsBySlug(String slug);
+    /** Lấy cả phim đã soft-delete - Admin */
     Optional<Movie> findByIdIncludingDeleted(String id);
-    List<Movie> findAll();
-    Page<Movie> findAll(Pageable pageable);
-    Page<Movie> findAllFiltered(String search, MovieType movieType, VideoStatus status,
-                                String genreId, Integer year, String country,
-                                boolean publicOnly, Pageable pageable);
-    void deleteById(String id);
-    boolean existsById(String id);
-    List<Movie> findByTitleContaining(String title);
-    List<Movie> findByMovieType(MovieType movieType);
-    List<Movie> findByStatus(VideoStatus status);
-    List<Movie> findByVisibility(VideoVisibility visibility);
-    List<Movie> findByReleaseYear(Integer year);
-    List<Movie> findByReleaseYearBetween(Integer startYear, Integer endYear);
-    List<Movie> findByCountry(String country);
-    List<Movie> findByLanguage(String language);
-    List<Movie> findPremiumMovies();
-    List<Movie> findFeaturedMovies();
-    List<Movie> findFreeMovies();
-    List<Movie> findTopRated(int limit);
-    List<Movie> findMostViewed(int limit);
-    List<Movie> findByGenre(String genreId);
-    List<Movie> findByGenres(List<String> genreIds);
-    List<Movie> findByCreatedBy(String userId);
-    long countByMovieType(MovieType movieType);
-    long countByStatus(VideoStatus status);
     void softDeleteEpisodesByMovieId(String movieId);
     void restoreEpisodesByMovieId(String movieId);
+    List<Movie> findRelatedMovies(String currentMovieId, List<String> genreIds, int limit);
+    /** Phim mới nhất, dùng cho trang chủ. */
+    List<Movie> findNewestPublic(int limit);
+    /** Phim thịnh hành theo điểm rating * ln(viewCount + 1). */
+    List<Movie> findTrendingPublic(int limit, MovieType type);
+    /** Phim điểm đánh giá cao nhất. */
+    List<Movie> findTopRatedPublic(int limit);
+    void deleteById(String id);
+    List<Movie> findStuckProcessingMovies(LocalDateTime threshold);
 }

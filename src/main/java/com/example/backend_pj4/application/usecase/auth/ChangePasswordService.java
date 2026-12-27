@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.backend_pj4.application.command.auth.ChangePasswordCommand;
 import com.example.backend_pj4.application.port.in.auth.ChangePasswordUseCase;
 import com.example.backend_pj4.application.port.out.PasswordHasher;
-import com.example.backend_pj4.application.port.out.RefreshTokenStore;
+import com.example.backend_pj4.domain.repository.RefreshTokenRepository;
 import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.User;
@@ -17,14 +17,17 @@ public class ChangePasswordService implements ChangePasswordUseCase {
 
     private final UserRepository userRepository;
     private final PasswordHasher passwordHasher;
-    private final RefreshTokenStore refreshTokenStore;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordPolicy passwordPolicy;
 
     public ChangePasswordService(UserRepository userRepository,
                                   PasswordHasher passwordHasher,
-                                  RefreshTokenStore refreshTokenStore) {
+                                  RefreshTokenRepository refreshTokenRepository,
+                                  PasswordPolicy passwordPolicy) {
         this.userRepository = userRepository;
         this.passwordHasher = passwordHasher;
-        this.refreshTokenStore = refreshTokenStore;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordPolicy = passwordPolicy;
     }
 
     @Override
@@ -37,15 +40,20 @@ public class ChangePasswordService implements ChangePasswordUseCase {
             throw new CustomException(ErrorCode.OLD_PASSWORD_INCORRECT);
         }
 
+        // Ngưỡng độ dài phụ thuộc role nên phải kiểm ở đây, không kiểm được bằng @Size trên DTO
+        passwordPolicy.assertValid(user, command.newPassword());
+
         if (passwordHasher.matches(command.newPassword(), user.getPassword())) {
             throw new CustomException(ErrorCode.NEW_PASSWORD_SAME_AS_OLD);
         }
 
+        // Tăng tokenVersion để access token cũ chết ngay, không chờ hết 15 phút
         User updated = user.toBuilder()
                 .password(passwordHasher.hash(command.newPassword()))
+                .tokenVersion(LoginService.tokenVersionOf(user) + 1)
                 .build();
         userRepository.save(updated);
 
-        refreshTokenStore.revokeAllByUserId(user.getId());
+        refreshTokenRepository.revokeAllByUserId(user.getId());
     }
 }

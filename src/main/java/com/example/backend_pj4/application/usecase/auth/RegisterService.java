@@ -34,13 +34,14 @@ public class RegisterService implements RegisterUseCase {
     @Transactional
     public RegisterResult execute(RegisterCommand command) {
         String email = command.email().toLowerCase().trim();
-        var existing = userRepository.findByEmailIgnoreCase(email);
+        var existing = userRepository.findByEmail(email);
 
         if (existing.isPresent()) {
             User user = existing.get();
             if (user.getAccountStatus() != AccountStatus.INACTIVE || Boolean.TRUE.equals(user.getEmailVerified())) {
                 throw new CustomException(ErrorCode.EMAIL_ALREADY_EXISTS);
             }
+            otpHelper.assertResendCooldown(email, OtpType.REGISTRATION);
             User updated = user.toBuilder()
                     .password(passwordHasher.hash(command.password()))
                     .name(command.name())
@@ -57,6 +58,7 @@ public class RegisterService implements RegisterUseCase {
                 .role(UserRole.USER)
                 .emailVerified(false)
                 .accountStatus(AccountStatus.INACTIVE)
+                .isBanned(false)
                 .build();
 
         User saved = userRepository.save(newUser);

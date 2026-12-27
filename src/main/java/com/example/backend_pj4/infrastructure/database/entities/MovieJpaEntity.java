@@ -1,13 +1,22 @@
 package com.example.backend_pj4.infrastructure.database.entities;
 
+import com.example.backend_pj4.common.constants.enums.AgeRating;
+import com.example.backend_pj4.common.constants.enums.AudioTrackType;
 import com.example.backend_pj4.common.constants.enums.MovieType;
+import com.example.backend_pj4.common.constants.enums.VideoQuality;
 import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import com.example.backend_pj4.common.constants.enums.VideoVisibility;
+import com.example.backend_pj4.infrastructure.database.converter.AudioTrackTypeSetConverter;
+import com.example.backend_pj4.infrastructure.database.converter.VideoQualitySetConverter;
+import org.hibernate.annotations.BatchSize;
+
+import java.util.Set;
+
 import jakarta.persistence.*;
 import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -23,7 +32,7 @@ import java.util.List;
         @Index(name = "idx_movie_status", columnList = "status"),
         @Index(name = "idx_movie_deleted_at", columnList = "deleted_at")
 })
-@Where(clause = "deleted_at IS NULL")
+@SQLRestriction("deleted_at IS NULL")
 @Getter
 public class MovieJpaEntity {
 
@@ -53,8 +62,9 @@ public class MovieJpaEntity {
     @Column(name = "director")
     private String director;
 
-    @Column(name = "actors", columnDefinition = "TEXT")
-    private String actors;
+    @BatchSize(size = 50)
+    @OneToMany(mappedBy = "movie", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<MovieActorJpaEntity> movieActors = new ArrayList<>();
 
     @Column(name = "country", length = 100)
     private String country;
@@ -92,6 +102,18 @@ public class MovieJpaEntity {
     @Column(name = "is_featured")
     private Boolean isFeatured;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "age_rating", length = 10, nullable = false)
+    private AgeRating ageRating = AgeRating.T18;
+
+    @Convert(converter = VideoQualitySetConverter.class)
+    @Column(name = "video_qualities", length = 255, nullable = false)
+    private Set<VideoQuality> videoQualities = Set.of(VideoQuality.HD);
+
+    @Convert(converter = AudioTrackTypeSetConverter.class)
+    @Column(name = "audio_tracks", length = 255, nullable = false)
+    private Set<AudioTrackType> audioTracks = Set.of(AudioTrackType.VIETSUB);
+
     @Column(name = "rating", precision = 3, scale = 1)
     private BigDecimal rating;
 
@@ -122,6 +144,15 @@ public class MovieJpaEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    /**
+     * Gộp truy vấn thể loại của cả một trang thành một câu {@code IN (...)}.
+     *
+     * <p>Không có nó, danh sách 15 phim bắn 15 câu truy vấn thể loại riêng lẻ. Chọn
+     * {@code @BatchSize} thay vì {@code @EntityGraph} vì danh sách chạy qua
+     * {@code JpaSpecificationExecutor.findAll(spec, pageable)} — fetch join một collection kèm
+     * phân trang khiến Hibernate kéo cả bảng về rồi phân trang trong bộ nhớ (HHH000104).
+     */
+    @BatchSize(size = 50)
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "movie_genre",
             joinColumns = @JoinColumn(name = "movie_id"),
@@ -148,7 +179,7 @@ public class MovieJpaEntity {
     public void setId(String id) { this.id = id; }
 
     public MovieJpaEntity(String id, String title, String originalTitle, String description,
-                       Integer releaseYear, Integer duration, String director, String actors,
+                       Integer releaseYear, Integer duration, String director,
                        String country, String language, String trailerUrl, String posterUrl,
                        String backdropUrl, MovieType movieType, Integer totalEpisodes,
                        VideoStatus status, VideoVisibility visibility, Boolean isPremium,
@@ -166,7 +197,6 @@ public class MovieJpaEntity {
         this.releaseYear = releaseYear;
         this.duration = duration;
         this.director = director;
-        this.actors = actors;
         this.country = country;
         this.language = language;
         this.trailerUrl = trailerUrl;
@@ -202,7 +232,7 @@ public class MovieJpaEntity {
     public void setReleaseYear(Integer releaseYear) { this.releaseYear = releaseYear; }
     public void setDuration(Integer duration) { this.duration = duration; }
     public void setDirector(String director) { this.director = director; }
-    public void setActors(String actors) { this.actors = actors; }
+    public void setMovieActors(List<MovieActorJpaEntity> movieActors) { this.movieActors = movieActors; }
     public void setCountry(String country) { this.country = country; }
     public void setLanguage(String language) { this.language = language; }
     public void setTrailerUrl(String trailerUrl) { this.trailerUrl = trailerUrl; }
@@ -214,6 +244,9 @@ public class MovieJpaEntity {
     public void setVisibility(VideoVisibility visibility) { this.visibility = visibility; }
     public void setIsPremium(Boolean isPremium) { this.isPremium = isPremium; }
     public void setIsFeatured(Boolean isFeatured) { this.isFeatured = isFeatured; }
+    public void setAgeRating(AgeRating ageRating) { this.ageRating = ageRating; }
+    public void setVideoQualities(Set<VideoQuality> videoQualities) { this.videoQualities = videoQualities; }
+    public void setAudioTracks(Set<AudioTrackType> audioTracks) { this.audioTracks = audioTracks; }
     public void setRating(BigDecimal rating) { this.rating = rating; }
     public void setViewCount(Long viewCount) { this.viewCount = viewCount; }
     public void setRawFileKey(String rawFileKey) { this.rawFileKey = rawFileKey; }

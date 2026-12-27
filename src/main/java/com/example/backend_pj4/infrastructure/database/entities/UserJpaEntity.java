@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -17,7 +17,7 @@ import java.util.List;
         @Index(name = "idx_user_account_status", columnList = "account_status"),
         @Index(name = "idx_user_deleted_at", columnList = "deleted_at")
 })
-@Where(clause = "deleted_at IS NULL")
+@SQLRestriction("deleted_at IS NULL")
 @Getter
 public class UserJpaEntity {
 
@@ -55,14 +55,23 @@ public class UserJpaEntity {
     @Column(name = "account_status")
     private AccountStatus accountStatus;
 
+    @Column(name = "is_banned", nullable = false)
+    private Boolean isBanned = false;
+
     @Column(name = "failed_login_attempts")
     private Integer failedLoginAttempts;
+
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
 
     @Column(name = "first_failure_at")
     private LocalDateTime firstFailureAt;
 
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
+
+    @Column(name = "last_active_at")
+    private LocalDateTime lastActiveAt;
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
@@ -134,9 +143,12 @@ public class UserJpaEntity {
     public void setRole(UserRole role) { this.role = role; }
     public void setEmailVerified(Boolean emailVerified) { this.emailVerified = emailVerified; }
     public void setAccountStatus(AccountStatus accountStatus) { this.accountStatus = accountStatus; }
+    public void setIsBanned(Boolean isBanned) { this.isBanned = isBanned; }
     public void setFailedLoginAttempts(Integer failedLoginAttempts) { this.failedLoginAttempts = failedLoginAttempts; }
+    public void setTokenVersion(Integer tokenVersion) { this.tokenVersion = tokenVersion; }
     public void setFirstFailureAt(LocalDateTime firstFailureAt) { this.firstFailureAt = firstFailureAt; }
     public void setLockedUntil(LocalDateTime lockedUntil) { this.lockedUntil = lockedUntil; }
+    public void setLastActiveAt(LocalDateTime lastActiveAt) { this.lastActiveAt = lastActiveAt; }
     public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
 }
 

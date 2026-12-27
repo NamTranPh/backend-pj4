@@ -4,12 +4,15 @@ import java.io.IOException;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,26 +24,37 @@ import com.example.backend_pj4.application.command.episode.UpdateEpisodeCommand;
 import com.example.backend_pj4.application.command.movie.RecordUploadPartCommand;
 import com.example.backend_pj4.application.command.movie.StartUploadCommand;
 import com.example.backend_pj4.application.dto.episode.EpisodeResult;
+import com.example.backend_pj4.application.dto.media.MediaUploadResult;
+import com.example.backend_pj4.application.dto.movie.AdminPreviewResult;
 import com.example.backend_pj4.application.dto.movie.PresignedUrlResult;
 import com.example.backend_pj4.application.dto.movie.UploadSessionResult;
 import com.example.backend_pj4.application.port.in.episode.CreateEpisodeUseCase;
 import com.example.backend_pj4.application.port.in.episode.DeleteEpisodeUseCase;
-import com.example.backend_pj4.application.port.in.episode.ListEpisodesByMovieUseCase;
+import com.example.backend_pj4.application.port.in.episode.ListEpisodesByMovieQuery;
+import com.example.backend_pj4.application.port.in.episode.PublishEpisodeUseCase;
 import com.example.backend_pj4.application.port.in.episode.UpdateEpisodeUseCase;
-import com.example.backend_pj4.application.port.in.episode.UploadEpisodeThumbnailUseCase;
+import com.example.backend_pj4.application.port.in.episode.UploadEpisodePreviewImageUseCase;
 import com.example.backend_pj4.application.port.in.movie.CancelUploadUseCase;
 import com.example.backend_pj4.application.port.in.movie.CompleteUploadUseCase;
+import com.example.backend_pj4.application.port.in.movie.GetAdminPreviewUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetPartUrlsUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetUploadStatusUseCase;
 import com.example.backend_pj4.application.port.in.movie.RecordUploadPartUseCase;
 import com.example.backend_pj4.application.port.in.movie.StartUploadUseCase;
+import com.example.backend_pj4.common.annotation.AuthRequired;
+import com.example.backend_pj4.common.annotation.AuthResultUser;
+import com.example.backend_pj4.common.constants.ErrorCode;
+import com.example.backend_pj4.common.exceptions.CustomException;
+import com.example.backend_pj4.common.pagination.PageResult;
+import com.example.backend_pj4.domain.repository.filter.EpisodeFilter;
+import com.example.backend_pj4.presentation.common.request.PageQueryParamDto;
+import com.example.backend_pj4.presentation.common.request.PageableFactory;
 import com.example.backend_pj4.presentation.episode.request.CreateEpisodeRequest;
 import com.example.backend_pj4.presentation.episode.request.UpdateEpisodeRequest;
 import com.example.backend_pj4.presentation.movie.request.GetPartUrlsRequest;
 import com.example.backend_pj4.presentation.movie.request.RecordPartRequest;
 import com.example.backend_pj4.presentation.movie.request.StartUploadRequest;
 
-import com.example.backend_pj4.common.annotation.AuthRequired;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -53,43 +67,67 @@ public class AdminEpisodeController {
 
     private final CreateEpisodeUseCase createEpisodeUseCase;
     private final UpdateEpisodeUseCase updateEpisodeUseCase;
-    private final ListEpisodesByMovieUseCase listEpisodesByMovieUseCase;
+    private final ListEpisodesByMovieQuery listEpisodesByMovieQuery;
     private final DeleteEpisodeUseCase deleteEpisodeUseCase;
-    private final UploadEpisodeThumbnailUseCase uploadEpisodeThumbnailUseCase;
+    private final UploadEpisodePreviewImageUseCase uploadEpisodePreviewImageUseCase;
     private final StartUploadUseCase startUploadUseCase;
     private final GetPartUrlsUseCase getPartUrlsUseCase;
     private final RecordUploadPartUseCase recordUploadPartUseCase;
     private final CompleteUploadUseCase completeUploadUseCase;
     private final CancelUploadUseCase cancelUploadUseCase;
     private final GetUploadStatusUseCase getUploadStatusUseCase;
+    private final PublishEpisodeUseCase publishEpisodeUseCase;
+    private final GetAdminPreviewUseCase getAdminPreviewUseCase;
 
     public AdminEpisodeController(
             CreateEpisodeUseCase createEpisodeUseCase,
             UpdateEpisodeUseCase updateEpisodeUseCase,
-            ListEpisodesByMovieUseCase listEpisodesByMovieUseCase,
+            ListEpisodesByMovieQuery listEpisodesByMovieQuery,
             DeleteEpisodeUseCase deleteEpisodeUseCase,
-            UploadEpisodeThumbnailUseCase uploadEpisodeThumbnailUseCase,
+            UploadEpisodePreviewImageUseCase uploadEpisodePreviewImageUseCase,
             StartUploadUseCase startUploadUseCase,
             GetPartUrlsUseCase getPartUrlsUseCase,
             RecordUploadPartUseCase recordUploadPartUseCase,
             CompleteUploadUseCase completeUploadUseCase,
             CancelUploadUseCase cancelUploadUseCase,
-            GetUploadStatusUseCase getUploadStatusUseCase
+            GetUploadStatusUseCase getUploadStatusUseCase,
+            PublishEpisodeUseCase publishEpisodeUseCase,
+            GetAdminPreviewUseCase getAdminPreviewUseCase
     ) {
         this.createEpisodeUseCase = createEpisodeUseCase;
         this.updateEpisodeUseCase = updateEpisodeUseCase;
-        this.listEpisodesByMovieUseCase = listEpisodesByMovieUseCase;
+        this.listEpisodesByMovieQuery = listEpisodesByMovieQuery;
         this.deleteEpisodeUseCase = deleteEpisodeUseCase;
-        this.uploadEpisodeThumbnailUseCase = uploadEpisodeThumbnailUseCase;
+        this.uploadEpisodePreviewImageUseCase = uploadEpisodePreviewImageUseCase;
         this.startUploadUseCase = startUploadUseCase;
         this.getPartUrlsUseCase = getPartUrlsUseCase;
         this.recordUploadPartUseCase = recordUploadPartUseCase;
         this.completeUploadUseCase = completeUploadUseCase;
         this.cancelUploadUseCase = cancelUploadUseCase;
         this.getUploadStatusUseCase = getUploadStatusUseCase;
+        this.publishEpisodeUseCase = publishEpisodeUseCase;
+        this.getAdminPreviewUseCase = getAdminPreviewUseCase;
     }
 
     // ===== CRUD =====
+
+    @Operation(summary = "Upload ảnh Thumbnail cho tập phim. Quyền truy cập: ADMIN.")
+    @PostMapping(value = "/thumbnails", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<MediaUploadResult> uploadThumbnail(
+            @PathVariable String movieId,
+            @RequestParam("file") MultipartFile file
+    ) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new CustomException(ErrorCode.BAD_REQUEST);
+        }
+        MediaUploadResult result = uploadEpisodePreviewImageUseCase.execute(
+                movieId,
+                file.getOriginalFilename(),
+                file.getInputStream(),
+                file.getSize(),
+                file.getContentType());
+        return ResponseEntity.ok(result);
+    }
 
     @Operation(summary = "Tạo mới tập phim cho một bộ phim. Quyền truy cập: ADMIN.")
     @PostMapping
@@ -99,12 +137,12 @@ public class AdminEpisodeController {
     ) {
         EpisodeResult result = createEpisodeUseCase.execute(new CreateEpisodeCommand(
                 movieId, request.episodeNumber(), request.title(),
-                request.description(), request.duration(), request.airDate()));
+                request.description(), request.duration(), request.airDate(), request.thumbnailUrl()));
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
     @Operation(summary = "Cập nhật thông tin tập phim theo ID. Quyền truy cập: ADMIN.")
-    @PutMapping("/{id}")
+    @PatchMapping("/{id}")
     public ResponseEntity<EpisodeResult> update(
             @PathVariable String movieId,
             @PathVariable String id,
@@ -112,14 +150,18 @@ public class AdminEpisodeController {
     ) {
         EpisodeResult result = updateEpisodeUseCase.execute(new UpdateEpisodeCommand(
                 id, movieId, request.episodeNumber(), request.title(),
-                request.description(), request.duration(), request.airDate()));
+                request.description(), request.duration(), request.airDate(), request.thumbnailUrl()));
         return ResponseEntity.ok(result);
     }
 
     @Operation(summary = "Lấy danh sách tất cả các tập của một bộ phim. Quyền truy cập: ADMIN.")
     @GetMapping
-    public List<EpisodeResult> list(@PathVariable String movieId) {
-        return listEpisodesByMovieUseCase.execute(movieId);
+    public PageResult<EpisodeResult> list(@PathVariable String movieId,
+                                          @ModelAttribute PageQueryParamDto params) {
+        return listEpisodesByMovieQuery.execute(
+                new EpisodeFilter(movieId, params.search()),
+                PageableFactory.create(params,
+                        ListEpisodesByMovieQuery.SORTABLE, ListEpisodesByMovieQuery.DEFAULT_SORT));
     }
 
     @Operation(summary = "Xóa mềm tập phim theo ID. Quyền truy cập: ADMIN.")
@@ -129,19 +171,21 @@ public class AdminEpisodeController {
         return ResponseEntity.ok().build();
     }
 
-    // ===== Thumbnail =====
-
-    @Operation(summary = "Upload ảnh Thumbnail cho tập phim. Quyền truy cập: ADMIN.")
-    @PostMapping("/{id}/thumbnail")
-    public ResponseEntity<EpisodeResult> uploadThumbnail(
+    @Operation(summary = "Xem trước video tập phim cho quản trị viên (RAW trước transcode, HLS sau transcode). Quyền truy cập: ADMIN.")
+    @GetMapping("/{id}/preview")
+    public ResponseEntity<AdminPreviewResult> preview(
             @PathVariable String movieId,
             @PathVariable String id,
-            @RequestParam("file") MultipartFile file
-    ) throws IOException {
-        EpisodeResult result = uploadEpisodeThumbnailUseCase.execute(
-                movieId, id, file.getOriginalFilename(),
-                file.getInputStream(), file.getSize(), file.getContentType());
-        return ResponseEntity.ok(result);
+            @AuthResultUser UserDetails userDetails
+    ) {
+        return ResponseEntity.ok(
+                getAdminPreviewUseCase.previewEpisode(movieId, id, userDetails.getUsername()));
+    }
+
+    @Operation(summary = "Xuất bản tập phim. Trigger transcode nếu video chưa được xử lý. Quyền truy cập: ADMIN.")
+    @PostMapping("/{id}/publish")
+    public ResponseEntity<EpisodeResult> publish(@PathVariable String id) {
+        return ResponseEntity.ok(publishEpisodeUseCase.execute(id));
     }
 
     // ===== Video Upload (reuse upload services with targetType=episode) =====

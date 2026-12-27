@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.backend_pj4.application.command.movie.RecordUploadPartCommand;
 import com.example.backend_pj4.application.port.in.movie.RecordUploadPartUseCase;
+import com.example.backend_pj4.application.service.VideoUploadParts;
 import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.UploadSession;
@@ -24,7 +25,7 @@ public class RecordUploadPartService implements RecordUploadPartUseCase {
     @Override
     @Transactional
     public void execute(RecordUploadPartCommand command) {
-        UploadSession session = uploadSessionRepository.findById(command.sessionId())
+        UploadSession session = uploadSessionRepository.lockById(command.sessionId())
                 .orElseThrow(() -> new CustomException(ErrorCode.UPLOAD_SESSION_NOT_FOUND));
 
         if (!"ACTIVE".equals(session.getStatus())) {
@@ -34,6 +35,8 @@ public class RecordUploadPartService implements RecordUploadPartUseCase {
             throw new CustomException(ErrorCode.UPLOAD_SESSION_EXPIRED);
         }
 
-        uploadSessionRepository.addPart(command.sessionId(), command.partNumber(), command.etag(), command.sizeBytes());
+        String etag = VideoUploadParts.validate(session.getFileSizeBytes(), command.partNumber(),
+                command.sizeBytes(), command.etag());
+        uploadSessionRepository.addPart(command.sessionId(), command.partNumber(), etag, command.sizeBytes());
     }
 }
