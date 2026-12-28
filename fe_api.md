@@ -301,6 +301,10 @@ Frontend poll trạng thái hoặc nghe SSE/Notification:
 GET /api/v1/payments/{transactionCode}/status
   → Response: { id, planName, price, status: "COMPLETED", transactionCode }
 
+POST /api/v1/payments/{transactionCode}/sync
+  → Chủ đơn yêu cầu đồng bộ đơn PENDING trực tiếp với PayOS.
+  → Backend xác minh mã đơn/số tiền, quyết toán và kích hoạt/gia hạn membership nếu PayOS báo PAID.
+
 [Trường hợp 2: Người dùng chủ động hủy đơn đang chờ]
 POST /api/v1/payments/{transactionCode}/cancel
   → Backend: cập nhật CANCELLED nguyên tử (nếu đơn đã COMPLETED thì giữ nguyên và trả 200 OK với status hiện tại)
@@ -396,7 +400,7 @@ GET /api/v1/payments/{transactionCode}/status   → FE kiểm tra trạng thái
 GET /api/v1/me/membership                       → đọc quyền VIP sau khi hoàn tất
 ```
 
-Webhook là callback từ PayOS, không gọi từ browser. FE không tự đánh dấu thanh toán thành công; chỉ hiển thị theo `PaymentOrderResult.status`.
+Webhook là callback từ PayOS, không gọi từ browser. Webhook là đường cập nhật chính; FE gọi `POST /sync` cho đơn còn `PENDING` để backend hỏi PayOS trực tiếp khi cần. `GET /status` chỉ đọc trạng thái đã lưu. FE không tự đánh dấu thanh toán thành công; backend chỉ trả `COMPLETED` sau khi quyết toán membership hoàn tất.
 
 ### 12. Refund Flow (Admin)
 
@@ -533,6 +537,8 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 | 1   | Get all users  | GET    | `/api/v1/admin/users?search=&page=1&limit=10&sortBy=` | Admin | search, page, limit        | PageResult\<UserProfileResult\> | Admin only |
 | 2   | Get user by ID | GET    | `/api/v1/admin/users/{id}`                            | Admin | -                          | UserProfileResult               | Admin only |
 | 3   | Toggle ban     | PATCH  | `/api/v1/admin/users/{id}/ban`                        | Admin | banned (boolean, required) | void                            | Admin only |
+
+`GET /api/v1/admin/users` và `GET /api/v1/admin/users/{id}` kiểm tra membership còn hiệu lực tại ngày hiện tại. `isVip`, `currentPlanName`, `membershipEndDate` được lấy từ membership thực tế; nếu không có membership còn hạn thì trả `false` và hai trường chi tiết là `null`.
 
 **UserProfileResult DTO:**
 
@@ -1183,7 +1189,8 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 | 2   | Hủy đơn đang chờ    | POST   | `/api/v1/payments/{transactionCode}/cancel` | User   | -                                                 | PaymentOrderResult (200)         |
 | 3   | PayOS webhook       | POST   | `/api/v1/payments/payos/webhook`            | Public | raw JSON (PayOS)                                  | void                             |
 | 4   | Kiểm tra trạng thái | GET    | `/api/v1/payments/{transactionCode}/status` | User   | -                                                 | PaymentOrderResult               |
-| 5   | Lịch sử đơn của tôi | GET    | `/api/v1/payments/my-orders`                | User   | phân trang (`page`, `limit`, `sortBy`, `sortDir`) | PageResult\<PaymentOrderResult\> |
+| 5   | Đồng bộ đơn PENDING | POST   | `/api/v1/payments/{transactionCode}/sync`   | Chủ đơn | -                                                 | PaymentOrderResult               |
+| 6   | Lịch sử đơn của tôi | GET    | `/api/v1/payments/my-orders`                | User   | phân trang (`page`, `limit`, `sortBy`, `sortDir`) | PageResult\<PaymentOrderResult\> |
 
 > **Lưu ý F12 Cleanliness:** API hủy đơn `POST /{transactionCode}/cancel` luôn trả về **HTTP 200 OK** kể cả khi đơn đã `COMPLETED` hoặc đã `CANCELLED` trước đó. FE đọc trường `status` trong `data` để hiển thị Toast thông báo trạng thái hiện tại của đơn, không ném HTTP 400 làm đỏ Network tab (F12).
 
@@ -1752,7 +1759,8 @@ Ghi cập nhật mới dưới đây (thứ tự mới nhất → cũ nhất)
 
 - Report gồm `POST /api/v1/reports`, `GET /api/v1/reports/me`, `GET /api/v1/admin/reports`, `PATCH /api/v1/admin/reports/{id}/resolve`.
 - Playback `POST /api/v1/movies/{slug}/play` và play episode trả thêm `playbackSessionId` khi media có duration được xác nhận. Gửi `playbackSessionId` trong `POST /api/v1/me/watch-history/progress`; request cũ thiếu ID vẫn cập nhật lịch sử nhưng không cộng view. Một session chỉ cộng một lượt sau ngưỡng xem hợp lệ; với series, mỗi tập hợp lệ cộng một lượt vào tập và series.
-- `GET /api/v1/admin/statistics?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` trả `users`, `movies`, `episodes`, `pendingReports`, `qualifiedViews`, `netRevenue`. `qualifiedViews` đếm session đủ điều kiện trong khoảng ngày; các tổng nội dung là số hiện tại.
+- `GET /api/v1/admin/statistics?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` trả `users`, `movies`, `episodes`, `pendingReports`, `qualifiedViews`, `netRevenue`. `qualifiedViews` đếm lượt xem phim/phim bộ unique theo user trong khoảng ngày; với phim bộ, một user được tính một lượt tổng khi đạt ngưỡng ở bất kỳ tập nào. Tổng lượt xem từng tập được lưu riêng trên tập; các tổng nội dung là số hiện tại.
+- PayOS: webhook xác thực lỗi phải trả HTTP lỗi để PayOS có thể retry. API `POST /api/v1/payments/{transactionCode}/sync` hỏi PayOS và quyết toán đơn còn `PENDING`; đối soát nền cũng xác minh PayOS trước khi hủy link quá hạn. Frontend phát sự kiện refresh profile khi trạng thái đơn thành `COMPLETED`.
 - Membership hết hạn được chuyển inactive theo job `MEMBERSHIP_EXPIRY_CRON`; playback vẫn kiểm tra hạn trực tiếp. `PATCH /api/v1/admin/users/{id}/ban` giữ body `{ "banned": true|false }` và phát email thông báo sau khi cập nhật thành công.
 - `GET /api/v1/movies/featured?trendingLimit=10` vẫn cung cấp danh sách trending/top 10 cho client.
 

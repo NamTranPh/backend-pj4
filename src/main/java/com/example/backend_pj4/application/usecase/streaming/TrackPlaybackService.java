@@ -13,6 +13,7 @@ import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.PlaybackSession;
 import com.example.backend_pj4.domain.repository.PlaybackSessionRepository;
+import com.example.backend_pj4.domain.repository.PlaybackViewRepository;
 import com.example.backend_pj4.domain.repository.MovieRepository;
 import com.example.backend_pj4.domain.repository.EpisodeRepository;
 
@@ -20,6 +21,7 @@ import com.example.backend_pj4.domain.repository.EpisodeRepository;
 @RequiredArgsConstructor
 public class TrackPlaybackService {
     private final PlaybackSessionRepository sessions;
+    private final PlaybackViewRepository views;
     private final MovieRepository movies;
     private final EpisodeRepository episodes;
     private final PlaybackAccessPolicy access;
@@ -55,10 +57,16 @@ public class TrackPlaybackService {
         }
         access.check(command.userId(), premium, false);
         if (session.advance(command.positionSeconds(), clock.instant(), policy.thresholdSeconds())) {
-            if (movies.incrementViewCount(session.getMovieId()) != 1)
+            var viewedAt = session.getCountedAt();
+            if (views.recordMovieView(session.getUserId(), session.getMovieId(), viewedAt)
+                    && movies.incrementViewCount(session.getMovieId()) != 1) {
                 throw new CustomException(ErrorCode.MOVIE_NOT_FOUND);
-            if (session.getEpisodeId() != null && episodes.incrementViewCount(session.getEpisodeId()) != 1)
+            }
+            if (session.getEpisodeId() != null
+                    && views.recordEpisodeView(session.getUserId(), session.getEpisodeId(), viewedAt)
+                    && episodes.incrementViewCount(session.getEpisodeId()) != 1) {
                 throw new CustomException(ErrorCode.EPISODE_NOT_FOUND);
+            }
         }
         sessions.save(session);
     }

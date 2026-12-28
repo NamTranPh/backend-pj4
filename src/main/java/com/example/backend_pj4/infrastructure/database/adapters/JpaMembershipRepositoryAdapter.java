@@ -3,6 +3,7 @@ package com.example.backend_pj4.infrastructure.database.adapters;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Repository;
 
@@ -42,6 +43,16 @@ public class JpaMembershipRepositoryAdapter implements MembershipRepository {
     public Optional<Membership> findActiveByUserId(String userId) {
         return membershipJpaRepository.findActiveMembershipByUserId(userId, LocalDate.now())
                 .map(membershipPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public List<Membership> findActiveByUserIds(Set<String> userIds, LocalDate today) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        return membershipJpaRepository.findActiveMembershipsByUserIds(userIds, today).stream()
+                .map(membershipPersistenceMapper::toDomain)
+                .toList();
     }
 
     @Override

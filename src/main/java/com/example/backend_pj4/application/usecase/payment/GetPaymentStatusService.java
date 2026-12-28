@@ -1,14 +1,12 @@
 package com.example.backend_pj4.application.usecase.payment;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.example.backend_pj4.application.dto.payment.PaymentOrderResult;
 import com.example.backend_pj4.application.mapper.PaymentResultMapper;
 import com.example.backend_pj4.application.port.in.payment.GetPaymentStatusUseCase;
 import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.exceptions.CustomException;
-import com.example.backend_pj4.domain.model.PaymentOrder;
 import com.example.backend_pj4.domain.repository.PaymentOrderRepository;
 
 @Service
@@ -21,9 +19,9 @@ public class GetPaymentStatusService implements GetPaymentStatusUseCase {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public PaymentOrderResult execute(String transactionCode, String userId) {
-        PaymentOrder order = paymentOrderRepository.findByTransactionCode(transactionCode)
+        var order = paymentOrderRepository.findByTransactionCode(transactionCode)
                 .orElseThrow(() -> new CustomException(ErrorCode.PAYMENT_NOT_FOUND));
 
         if (!order.getUserId().equals(userId)) {

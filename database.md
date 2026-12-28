@@ -2,7 +2,7 @@
 
 > **Mục đích:** Tài liệu database - schema, index, relation, data flow
 
-**Cập nhật lần cuối:** 2026-12-24
+**Cập nhật lần cuối:** 2026-12-28
 **Database:** MySQL 8.0+  
 **Charset:** UTF-8
 
@@ -46,10 +46,11 @@
 | 23  | `movie_actor`       | Phân vai diễn viên trong phim       | ~50k                   |
 | 24  | `video_publication` | Bản nguồn và tiến độ xuất bản HLS   | Một dòng mỗi bản nguồn |
 | 25  | `playback_session`  | Tiến độ playback và lượt xem hợp lệ | Theo lượt phát         |
+| 26  | `playback_view`     | Lượt xem unique theo user/nội dung  | Theo user và nội dung  |
 
 ---
 
-Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_tables.sql` tạo 24 bảng, `V2__playback_sessions.sql` thêm `playback_session` (25 bảng tổng cộng). `movie_genre` là bảng join JPA, không có entity riêng. Flyway hiện tắt (`spring.flyway.enabled=false`); runtime đang dựa vào JPA với `ddl-auto` lấy từ cấu hình. Khi bật Flyway cần dùng schema phù hợp và chuyển `ddl-auto` sang `validate`. `email_verification` không thuộc schema hiện tại trong migration hoặc entity; database cũ có thể còn bảng này vì `ddl-auto=update` không tự drop bảng.
+Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_tables.sql` tạo 24 bảng, `V2__playback_sessions.sql` thêm `playback_session`, `V3__unique_playback_views.sql` thêm `playback_view` (26 bảng tổng cộng). `movie_genre` là bảng join JPA, không có entity riêng. Flyway hiện tắt (`spring.flyway.enabled=false`); runtime đang dựa vào JPA với `ddl-auto` lấy từ cấu hình. Khi bật Flyway cần dùng schema phù hợp và chuyển `ddl-auto` sang `validate`. `email_verification` không thuộc schema hiện tại trong migration hoặc entity; database cũ có thể còn bảng này vì `ddl-auto=update` không tự drop bảng.
 
 ## Chi tiết các bảng
 
@@ -747,7 +748,23 @@ Index `idx_video_publication_queue (state, lease_until)` hỗ trợ lấy việc
 | counted_at        | DATETIME(6)  | NULL                     | Thời điểm session được tính lượt xem |
 
 Index: `idx_playback_counted_at (counted_at)` và `idx_playback_user_started (user_id, started_at)`.
-Session chỉ được tính một lần khi đạt ngưỡng xem; với series, lượt xem hợp lệ tăng cho cả tập và phim.
+Session chỉ được xét một lần khi đạt ngưỡng xem. Bảng này giữ lịch sử phiên, không còn là đơn vị cộng lượt trực tiếp: `playback_view` khử trùng theo user và nội dung.
+
+---
+
+### 26. playback_view
+
+| Cột         | Kiểu         | Constraint                       | Mô tả                                      |
+| ----------- | ------------ | -------------------------------- | ------------------------------------------ |
+| id          | VARCHAR(36)  | PRIMARY KEY                      | ID lượt xem unique                        |
+| user_id     | VARCHAR(255) | NOT NULL, FK → user(id)          | Người xem                                  |
+| content_type | VARCHAR(20)  | NOT NULL                         | `MOVIE` hoặc `EPISODE`                     |
+| content_id  | VARCHAR(255) | NOT NULL                         | ID phim/phim bộ hoặc tập                   |
+| viewed_at   | DATETIME(6)  | NOT NULL                         | Thời điểm lần đầu đạt ngưỡng xem           |
+
+UNIQUE: `(user_id, content_type, content_id)`; INDEX: `(content_type, viewed_at)`.
+
+Một user chỉ cộng một lượt cho một phim (kể cả phim bộ) trong toàn bộ thời gian; xem nhiều tập không cộng thêm lượt tổng cho phim bộ. Mỗi tập vẫn có lượt riêng, tối đa một lượt cho mỗi user/tập. Bảng này cũng là nguồn cho `qualifiedViews` theo khoảng ngày. V3 backfill các session cũ đã đạt ngưỡng và khử phần đếm lặp khỏi counter hiện có; khi Flyway tắt, `PlaybackViewDataSeeder` thực hiện backfill tương đương ở lần khởi động đầu tiên.
 
 ---
 
@@ -958,4 +975,4 @@ Quan hệ giữa hai cột định danh: một `session_id` có nhiều `token_i
 
 # Cập nhật MVP 2026-12-14
 
-Migration `V2__playback_sessions.sql` bổ sung bảng playback session để ghi tiến độ đủ điều kiện, thời điểm tính view và khóa chống đếm trùng. Lượt xem phim lẻ tăng theo session hợp lệ; lượt xem series tăng khi một tập đạt ngưỡng, đồng thời tăng `episode.view_count` và `movie.view_count`. Job membership chỉ cập nhật `membership.is_active` khi `end_date` trước ngày hiện tại, không đổi schema membership.
+Migration `V2__playback_sessions.sql` bổ sung bảng playback session để ghi tiến độ đủ điều kiện và thời điểm đạt ngưỡng xem. Migration `V3__unique_playback_views.sql` bổ sung bảng `playback_view`, unique theo `(user_id, content_type, content_id)`: phim lẻ tối đa một lượt/user/phim; series tối đa một lượt tổng/user/bộ và một lượt/user/tập. Với series, đạt ngưỡng ở tập đầu tiên tạo lượt cho bộ và tập đó; tập khác chỉ tạo lượt cho tập tương ứng. V3 backfill các session đã tính và khử phần đếm lặp trong `view_count`, giữ lại phần baseline không đến từ playback session. Dashboard `qualifiedViews` đếm lượt phim/bộ unique theo khoảng thời gian.

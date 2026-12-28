@@ -13,7 +13,6 @@ import com.example.backend_pj4.domain.model.Episode;
 import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.EpisodeRepository;
 import com.example.backend_pj4.domain.repository.HistoryWatchingRepository;
-import com.example.backend_pj4.domain.repository.MembershipRepository;
 import com.example.backend_pj4.domain.repository.MovieRepository;
 
 @Service
@@ -21,7 +20,6 @@ public class PlayEpisodeService implements PlayEpisodeUseCase {
 
     private final MovieRepository movieRepository;
     private final EpisodeRepository episodeRepository;
-    private final MembershipRepository membershipRepository;
     private final HistoryWatchingRepository historyWatchingRepository;
     private final PlaybackTokenService playbackTokenService;
     private final com.example.backend_pj4.application.service.PlaybackAccessPolicy access;
@@ -30,7 +28,6 @@ public class PlayEpisodeService implements PlayEpisodeUseCase {
     public PlayEpisodeService(
             MovieRepository movieRepository,
             EpisodeRepository episodeRepository,
-            MembershipRepository membershipRepository,
             HistoryWatchingRepository historyWatchingRepository,
             PlaybackTokenService playbackTokenService,
             com.example.backend_pj4.application.service.PlaybackAccessPolicy access,
@@ -38,7 +35,6 @@ public class PlayEpisodeService implements PlayEpisodeUseCase {
     ) {
         this.movieRepository = movieRepository;
         this.episodeRepository = episodeRepository;
-        this.membershipRepository = membershipRepository;
         this.historyWatchingRepository = historyWatchingRepository;
         this.playbackTokenService = playbackTokenService;
         this.access = access;

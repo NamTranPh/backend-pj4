@@ -21,11 +21,10 @@ public interface MembershipJpaRepository extends JpaRepository<MembershipJpaEnti
     @Query("SELECT m FROM MembershipJpaEntity m WHERE m.user.id = ?1 AND m.isActive = true AND m.endDate >= ?2")
     Optional<MembershipJpaEntity> findActiveMembershipByUserId(String userId, LocalDate currentDate);
 
-    /**
-     * Đăng ký còn hiệu lực thuộc một gói.
-     *
-     * <p>Trước đây adapter gọi findByIsActiveTrue() rồi lọc planId bằng Java, tức là kéo toàn bộ
-     * đăng ký đang hoạt động về chỉ để giữ lại vài dòng.
-     */
+    @Query("SELECT m FROM MembershipJpaEntity m WHERE m.user.id IN :userIds "
+            + "AND m.isActive = true AND m.endDate >= :today ORDER BY m.endDate DESC")
+    List<MembershipJpaEntity> findActiveMembershipsByUserIds(@Param("userIds") java.util.Set<String> userIds,
+                                                              @Param("today") LocalDate today);    
+                                                                                                                   
     List<MembershipJpaEntity> findByIsActiveTrueAndPlan_Id(String planId);
 }
