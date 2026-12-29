@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Repository;
 
+import com.example.backend_pj4.common.constants.enums.UserRole;
 import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.domain.model.User;
@@ -54,7 +55,7 @@ public class JpaUserRepositoryAdapter implements UserRepository {
     @Override
     public PageResult<User> find(UserFilter filter, PageQuery query) {
         return PageableMapper.toPageResult(
-                userJpaRepository.searchAll(filter.q(), PageableMapper.toPageable(query)),
+                userJpaRepository.searchUsers(UserRole.USER, filter.q(), PageableMapper.toPageable(query)),
                 userPersistenceMapper::toDomain);
     }
 

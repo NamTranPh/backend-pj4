@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.backend_pj4.common.constants.enums.UserRole;
 import com.example.backend_pj4.infrastructure.database.entities.UserJpaEntity;
 
 public interface UserJpaRepository extends JpaRepository<UserJpaEntity, String> {
@@ -24,11 +25,16 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, String> 
 
     boolean existsByProfileUrl(String profileUrl);
 
-    /** Tìm theo email hoặc tên; search rỗng thì trả tất cả. */
-    @Query("SELECT u FROM UserJpaEntity u WHERE :search IS NULL OR :search = '' "
+    /** Tìm người dùng theo email hoặc tên */
+    @Query("SELECT u FROM UserJpaEntity u WHERE u.role = :role AND (:search IS NULL OR :search = '' "
             + "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')) "
-            + "OR LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%'))")
-    Page<UserJpaEntity> searchAll(@Param("search") String search, Pageable pageable);
+            + "OR LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%')))")
+    Page<UserJpaEntity> searchUsers(
+            @Param("role") UserRole role,
+            @Param("search") String search,
+            Pageable pageable);
+
+    long countByRole(UserRole role);
 
     @Modifying
     @Transactional
