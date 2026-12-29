@@ -785,8 +785,8 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 
 | STT | Chức năng               | Method | Path                                                                                                                 | Auth  | Request                                                                                                                                                                                                                                                                                                                                               | Response               |
 | --- | ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| 1   | Create movie            | POST   | `/api/v1/admin/movies`                                                                                               | Admin | title, originalTitle?, description?, releaseYear?, duration?, director?, movieActors? [{ actorId, characterName?, orderIndex? }], country?, language?, trailerUrl?, movieType (SINGLE/SERIES - default SINGLE), totalEpisodes?, ageRating? (P/K/T13/T16/T18/C - default T18), videoQualities? (default HD), audioTracks? (default VIETSUB), genreIds? | MovieResult            |
-| 2   | Update movie            | PATCH  | `/api/v1/admin/movies/{id}`                                                                                          | Admin | (all fields optional: title?, originalTitle?, description?, releaseYear?, duration?, director?, movieActors? [{ actorId, characterName?, orderIndex? }], country?, language?, trailerUrl?, movieType?, totalEpisodes?, ageRating?, videoQualities?, audioTracks?, isFeatured?, isPremium?, status?, visibility?, genreIds?)                           | MovieResult            |
+| 1   | Create movie            | POST   | `/api/v1/admin/movies`                                                                                               | Admin | title, originalTitle?, description?, releaseYear?, duration? (seconds), director?, movieActors? [{ actorId, characterName?, orderIndex? }], country?, language?, trailerUrl?, movieType (SINGLE/SERIES - default SINGLE), totalEpisodes?, ageRating? (P/K/T13/T16/T18/C - default T18), videoQualities? (default HD), audioTracks? (default VIETSUB), genreIds? | MovieResult            |
+| 2   | Update movie            | PATCH  | `/api/v1/admin/movies/{id}`                                                                                          | Admin | (all fields optional: title?, originalTitle?, description?, releaseYear?, duration? (seconds), director?, movieActors? [{ actorId, characterName?, orderIndex? }], country?, language?, trailerUrl?, movieType?, totalEpisodes?, ageRating?, videoQualities?, audioTracks?, isFeatured?, isPremium?, status?, visibility?, genreIds?)                           | MovieResult            |
 | 3   | Get movie detail        | GET    | `/api/v1/admin/movies/{slug}`                                                                                        | Admin | -                                                                                                                                                                                                                                                                                                                                                     | MovieDetailResult      |
 | 4   | Get all movies          | GET    | `/api/v1/admin/movies?search=&type=&status=&genreId=&year=&country=&ageRating=&quality=&audioTrack=&page=1&limit=10` | Admin | search, type, status, genreId, year, country, ageRating, quality, audioTrack, page, limit                                                                                                                                                                                                                                                             | MovieList + pagination |
 | 5   | Delete movie            | DELETE | `/api/v1/admin/movies/{id}`                                                                                          | Admin | -                                                                                                                                                                                                                                                                                                                                                     | void                   |
@@ -807,7 +807,7 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
   "originalTitle": "string",
   "description": "string",
   "releaseYear": "number",
-  "duration": "number (minutes)",
+  "duration": "integer (seconds)",
   "director": "string",
   "movieActors": [
     {
@@ -913,8 +913,8 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 
 | STT | Chức năng                | Method | Path                                                   | Auth  | Request                                                                  | Response                    |
 | --- | ------------------------ | ------ | ------------------------------------------------------ | ----- | ------------------------------------------------------------------------ | --------------------------- |
-| 1   | Create episode           | POST   | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | episodeNumber, title?, description?, duration?, airDate?, thumbnailUrl?  | EpisodeResult               |
-| 2   | Update episode           | PATCH  | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | episodeNumber?, title?, description?, duration?, airDate?, thumbnailUrl? | EpisodeResult               |
+| 1   | Create episode           | POST   | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | episodeNumber, title?, description?, duration? (seconds), airDate?, thumbnailUrl?  | EpisodeResult               |
+| 2   | Update episode           | PATCH  | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | episodeNumber?, title?, description?, duration? (seconds), airDate?, thumbnailUrl? | EpisodeResult               |
 | 3   | List episodes            | GET    | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | `page`, `limit`, `search`, `sortBy`, `sortDir`                           | PageResult\<EpisodeResult\> |
 | 4   | Delete episode           | DELETE | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | -                                                                        | void                        |
 | 5   | Upload thumbnail preview | POST   | `/api/v1/admin/movies/{movieId}/episodes/thumbnails`   | Admin | file (multipart)                                                         | MediaUploadResult           |
@@ -935,6 +935,10 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 
 **EpisodeResult DTO:**
 
+`duration` trong request và response của phim/tập là số giây. FE chỉ đổi sang phút hoặc `mm:ss` khi hiển thị; không gửi phút lên API.
+
+Số tập chỉ cần duy nhất trong các tập đang hoạt động của cùng một phim. Sau khi xóa mềm tập, có thể tạo tập khác với số đó. Nếu số tập đang được một tập hoạt động sử dụng, API create/update trả HTTP 409 với code `episode_number_already_exists`. Khi khôi phục phim, backend khôi phục những tập bị xóa cùng phim; tập đã bị xóa riêng trước đó tiếp tục ở trạng thái xóa.
+
 ```json
 {
   "id": "uuid",
@@ -942,7 +946,7 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
   "episodeNumber": "number",
   "title": "string",
   "description": "string",
-  "duration": "number (minutes)",
+  "duration": "integer (seconds)",
   "status": "DRAFT|PROCESSING|READY|PUBLISHED|FAILED|REJECTED|BANNED",
   "thumbnailUrl": "url",
   "rawFileKey": "string",
@@ -970,7 +974,7 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
       "episodeNumber": 1,
       "title": "string",
       "description": "string",
-      "duration": 45,
+      "duration": 2700,
       "thumbnailUrl": "string (presigned URL)",
       "status": "VideoStatus enum",
       "airDate": "date"

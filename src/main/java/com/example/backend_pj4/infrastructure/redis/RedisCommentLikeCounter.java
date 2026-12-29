@@ -14,23 +14,6 @@ import com.example.backend_pj4.infrastructure.config.properties.RedisKeyProperti
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * Đếm lượt thích ở Redis để lượt bấm không phải {@code UPDATE} vào cùng một dòng
- * {@code comment} mỗi lần — một bình luận đang nóng sẽ khiến các lượt thích xếp hàng trên khoá
- * dòng của nó.
- *
- * <pre>
- * {prefix}:like:delta:v1:{commentId}  = 3      phần chênh lệch chưa gộp xuống database
- * {prefix}:like:dirty:v1              = SET    những bình luận đang có chênh lệch
- * </pre>
- *
- * <p>Giữ thêm tập {@code dirty} thay vì quét khoá theo mẫu lúc gộp: quét là thao tác O(n) trên
- * toàn bộ Redis.
- *
- * <p>Đây <b>không</b> phải nguồn sự thật — bảng {@code comment_like} mới là. Nhờ vậy mất sạch
- * Redis cũng chỉ làm con số hiển thị đứng yên tới lần gộp kế tiếp, lúc đó job đếm lại bằng
- * {@code COUNT(*)} và mọi thứ tự khớp lại.
- */
 @Slf4j
 @Component
 public class RedisCommentLikeCounter implements CommentLikeCounter {
@@ -51,8 +34,6 @@ public class RedisCommentLikeCounter implements CommentLikeCounter {
             redisTemplate.opsForSet().add(dirtyKey(), commentId);
             return true;
         } catch (Exception e) {
-            // Trả false chứ không nuốt lỗi: caller phải cộng thẳng vào database, nếu không con
-            // số sẽ đứng yên ngay trước mắt người vừa bấm.
             log.warn("Tang bo dem like tren Redis that bai commentId={}", commentId, e);
             return false;
         }
@@ -81,8 +62,6 @@ public class RedisCommentLikeCounter implements CommentLikeCounter {
             }
             return out;
         } catch (Exception e) {
-            // Không đọc được phần chênh lệch thì hiển thị con số trong database — cũ hơn một
-            // chút chứ không sai, và không làm hỏng việc xem bình luận.
             log.warn("Doc bo dem like tren Redis that bai", e);
             return Map.of();
         }
@@ -98,8 +77,6 @@ public class RedisCommentLikeCounter implements CommentLikeCounter {
 
             Map<String, Long> out = new HashMap<>();
             for (String commentId : dirty) {
-                // getAndDelete là nguyên tử: lượt thích xen vào ngay sau đó mở một khoản chênh
-                // lệch mới chứ không bị nuốt mất.
                 String raw = redisTemplate.opsForValue().getAndDelete(deltaKey(commentId));
                 redisTemplate.opsForSet().remove(dirtyKey(), commentId);
                 out.put(commentId, raw == null ? 0L : Long.parseLong(raw));

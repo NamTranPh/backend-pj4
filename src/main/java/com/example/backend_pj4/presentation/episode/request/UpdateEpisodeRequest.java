@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
+/** `duration` is measured in seconds. */
 public record UpdateEpisodeRequest(
         @Min(1)
         Integer episodeNumber,

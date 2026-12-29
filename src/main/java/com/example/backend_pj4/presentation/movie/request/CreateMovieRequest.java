@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/** `duration` is measured in seconds for a single movie. */
 public record CreateMovieRequest(
         @NotBlank @Size(max = 255) String title,
         @Size(max = 255) String originalTitle,

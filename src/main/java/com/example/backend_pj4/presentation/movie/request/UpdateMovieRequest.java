@@ -13,6 +13,7 @@ import com.example.backend_pj4.common.constants.enums.VideoVisibility;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
+/** `duration` is measured in seconds for a single movie. */
 public record UpdateMovieRequest(
         @Size(max = 255) String title,
         @Size(max = 255) String originalTitle,

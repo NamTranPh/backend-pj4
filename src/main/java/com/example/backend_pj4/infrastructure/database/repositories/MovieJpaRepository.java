@@ -46,11 +46,11 @@ public interface MovieJpaRepository
         Optional<MovieJpaEntity> findByIdIncludingDeleted(@Param("id") String id);
 
         @Modifying
-        @Query(value = "UPDATE episode SET deleted_at = NOW() WHERE movie_id = :movieId AND deleted_at IS NULL", nativeQuery = true)
+        @Query(value = "UPDATE episode SET deleted_at = NOW(6), deleted_with_movie = TRUE WHERE movie_id = :movieId AND deleted_at IS NULL", nativeQuery = true)
         void softDeleteEpisodesByMovieId(@Param("movieId") String movieId);
 
         @Modifying
-        @Query(value = "UPDATE episode SET deleted_at = NULL WHERE movie_id = :movieId AND deleted_at IS NOT NULL", nativeQuery = true)
+        @Query(value = "UPDATE episode SET deleted_at = NULL, deleted_with_movie = FALSE WHERE movie_id = :movieId AND deleted_at IS NOT NULL AND deleted_with_movie = TRUE", nativeQuery = true)
         void restoreEpisodesByMovieId(@Param("movieId") String movieId);
 
         @Query("""

@@ -2,7 +2,7 @@
 
 > **Mục đích:** Tài liệu database - schema, index, relation, data flow
 
-**Cập nhật lần cuối:** 2026-12-28
+**Cập nhật lần cuối:** 2026-12-29
 **Database:** MySQL 8.0+  
 **Charset:** UTF-8
 
@@ -50,7 +50,9 @@
 
 ---
 
-Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_tables.sql` tạo 24 bảng, `V2__playback_sessions.sql` thêm `playback_session`, `V3__unique_playback_views.sql` thêm `playback_view` (26 bảng tổng cộng). `movie_genre` là bảng join JPA, không có entity riêng. Flyway hiện tắt (`spring.flyway.enabled=false`); runtime đang dựa vào JPA với `ddl-auto` lấy từ cấu hình. Khi bật Flyway cần dùng schema phù hợp và chuyển `ddl-auto` sang `validate`. `email_verification` không thuộc schema hiện tại trong migration hoặc entity; database cũ có thể còn bảng này vì `ddl-auto=update` không tự drop bảng.
+Entity JPA là nguồn cập nhật schema khi chạy với `ddl-auto=update`; Flyway đang tắt (`spring.flyway.enabled=false`). Các file ở `src/main/resources/db/migration/`, gồm V4 về unique số tập và V5 chuẩn hóa duration sang giây, là bản SQL tham khảo và không tự chạy. Hibernate thêm cột và index mới nhưng không tự xóa index cũ. `EpisodeIndexReconciler` trong infrastructure chỉ gỡ index số tập cũ sau khi xác nhận index mới đã có, khi `ddl-auto=update`. Database tạo mới từ entity chỉ có index mới. Môi trường dùng `ddl-auto=validate` cần quản lý schema trước khi khởi động. `movie_genre` là bảng join JPA, không có entity riêng.
+
+**Quy ước `duration`:** lưu và trao đổi qua API bằng số giây cho cả `movie` và `episode`. V5 nhân 60 các giá trị legacy còn phút ở hàng chưa có `master_playlist_key`; các hàng đã transcode có playlist giữ nguyên vì backend đã lưu giây. Do Flyway đang tắt, V5 cần được áp dụng thủ công một lần cho database hiện hữu trước khi triển khai phiên bản FE gửi giây.
 
 ## Chi tiết các bảng
 
@@ -128,7 +130,7 @@ Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_ta
 | 4   | original_title      | VARCHAR(255)                                                        | -                            | Tên gốc                           |
 | 5   | description         | TEXT                                                                | -                            | Mô tả                             |
 | 6   | release_year        | YEAR                                                                | -                            | Năm phát hành                     |
-| 7   | duration            | INT                                                                 | -                            | Thời lượng (phút)                 |
+| 7   | duration            | INT                                                                 | -                            | Thời lượng media (giây)           |
 | 8   | director            | VARCHAR(255)                                                        | -                            | Đạo diễn                          |
 | -   | movie_actor         | RELATION                                                            | Many-to-Many via movie_actor | Danh sách diễn viên & phân vai    |
 | 9   | country             | VARCHAR(100)                                                        | -                            | Quốc gia                          |
@@ -197,7 +199,7 @@ Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_ta
 | 3   | episode_number      | INT                                                                 | NOT NULL                      | Số tập                  |
 | 4   | title               | VARCHAR(255)                                                        | -                             | Tên tập                 |
 | 5   | description         | TEXT                                                                | -                             | Mô tả tập               |
-| 6   | duration            | INT                                                                 | -                             | Thời lượng (phút)       |
+| 6   | duration            | INT                                                                 | -                             | Thời lượng tập (giây)    |
 | 7   | status              | ENUM(DRAFT, PROCESSING, READY, PUBLISHED, FAILED, REJECTED, BANNED) | NOT NULL                      | Trạng thái video        |
 | 8   | raw_file_key        | VARCHAR(500)                                                        | -                             | Key file gốc trên MinIO |
 | 9   | master_playlist_key | VARCHAR(500)                                                        | -                             | Key HLS master playlist |
@@ -207,16 +209,18 @@ Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_ta
 | 13  | is_premium          | BOOLEAN                                                             | -                             | Tập premium             |
 | 14  | view_count          | BIGINT                                                              | -                             | Số lượt xem             |
 | 15  | deleted_at          | TIMESTAMP                                                           | -                             | Soft delete             |
-| 16  | created_at          | TIMESTAMP                                                           | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                |
-| 17  | updated_at          | TIMESTAMP                                                           | -                             | Ngày cập nhật           |
+| 16  | deleted_with_movie  | BOOLEAN                                                             | NOT NULL, DEFAULT FALSE       | Tập bị xóa cùng phim    |
+| 17  | active_episode_number | INT (generated, nullable)                                          | -                             | Số tập nếu chưa xóa mềm |
+| 18  | created_at          | TIMESTAMP                                                           | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                |
+| 19  | updated_at          | TIMESTAMP                                                           | -                             | Ngày cập nhật           |
 
-**Soft delete:** `@Where(clause = "deleted_at IS NULL")`
+**Soft delete:** `@SQLRestriction("deleted_at IS NULL")`. Xóa phim đánh dấu các tập đang hoạt động bằng `deleted_with_movie=true`; khi khôi phục phim chỉ khôi phục các tập được đánh dấu này. Tập đã xóa riêng trước đó giữ nguyên trạng thái xóa.
 
 **Index:**
 
 - PRIMARY KEY: id
 - FOREIGN KEY: movie_id → movie(id)
-- UNIQUE: (movie_id, episode_number)
+- UNIQUE: (movie_id, active_episode_number); generated column là `NULL` khi `deleted_at` khác `NULL`, nên số tập đã xóa mềm có thể được dùng lại.
 - INDEX: idx_episode_episode_number, idx_episode_status, idx_episode_deleted_at
 
 ---

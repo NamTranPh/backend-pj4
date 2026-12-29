@@ -1,7 +1,5 @@
 package com.example.backend_pj4.application.usecase.episode;
 
-import java.time.LocalDateTime;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,9 +28,8 @@ public class DeleteEpisodeService implements DeleteEpisodeUseCase {
             throw new CustomException(ErrorCode.EPISODE_NOT_FOUND);
         }
 
-        Episode deleted = episode.toBuilder()
-                .deletedAt(LocalDateTime.now())
-                .build();
-        episodeRepository.save(deleted);
+        if (episodeRepository.softDeleteByIdAndMovieId(episodeId, movieId) != 1) {
+            throw new CustomException(ErrorCode.EPISODE_NOT_FOUND);
+        }
     }
 }

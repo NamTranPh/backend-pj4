@@ -13,13 +13,6 @@ import com.example.backend_pj4.infrastructure.config.properties.RedisKeyProperti
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
-
-/**
- * Cache ba khối phim nổi bật bằng Redis, TTL ngắn để dữ liệu không lệch quá lâu.
- *
- * <p>Khoá gắn đủ ba giới hạn của request: client gọi {@code heroLimit=10} và {@code heroLimit=6}
- * phải ra hai khoá khác nhau, nếu không bản 10 phần tử sẽ trả nhầm cho yêu cầu 6.
- */
 @Slf4j
 @Component
 public class RedisFeaturedMoviesCache implements FeaturedMoviesCache {
@@ -48,7 +41,6 @@ public class RedisFeaturedMoviesCache implements FeaturedMoviesCache {
             }
             return Optional.of(objectMapper.readValue(json, FeaturedMoviesResult.class));
         } catch (Exception e) {
-            // Cache chỉ là tối ưu: hỏng thì đọc thẳng database (§18).
             log.warn("Doc cache phim noi bat that bai", e);
             return Optional.empty();
         }

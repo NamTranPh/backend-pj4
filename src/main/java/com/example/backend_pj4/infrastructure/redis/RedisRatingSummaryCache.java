@@ -13,10 +13,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * Cache điểm trung bình của phim. Mỗi phim đúng một khoá nên lúc có đánh giá mới chỉ cần xoá
- * khoá đó — không cần version key như bên bình luận, vốn có nhiều trang và nhiều kiểu sắp xếp.
- */
 @Slf4j
 @Component
 public class RedisRatingSummaryCache implements RatingSummaryCache {
