@@ -20,6 +20,10 @@ import com.example.backend_pj4.infrastructure.database.repositories.UserJpaRepos
 @Repository
 public class JpaUserRepositoryAdapter implements UserRepository {
     @Override
+    public List<String> findActiveAdminIds() {
+        return userJpaRepository.findActiveIdsByRole(UserRole.ADMIN, AccountStatus.ACTIVE);
+    }
+    @Override
     public Optional<User> findByIdForUpdate(String id) {
         return userJpaRepository.findByIdForUpdate(id).map(userPersistenceMapper::toDomain);
     }

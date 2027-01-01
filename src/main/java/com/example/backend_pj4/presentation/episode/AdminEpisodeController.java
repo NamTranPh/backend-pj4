@@ -31,6 +31,7 @@ import com.example.backend_pj4.application.dto.movie.UploadSessionResult;
 import com.example.backend_pj4.application.port.in.episode.CreateEpisodeUseCase;
 import com.example.backend_pj4.application.port.in.episode.DeleteEpisodeUseCase;
 import com.example.backend_pj4.application.port.in.episode.ListEpisodesByMovieQuery;
+import com.example.backend_pj4.application.port.in.episode.GetAdminEpisodeQuery;
 import com.example.backend_pj4.application.port.in.episode.PublishEpisodeUseCase;
 import com.example.backend_pj4.application.port.in.episode.UpdateEpisodeUseCase;
 import com.example.backend_pj4.application.port.in.episode.UploadEpisodePreviewImageUseCase;
@@ -78,6 +79,7 @@ public class AdminEpisodeController {
     private final GetUploadStatusUseCase getUploadStatusUseCase;
     private final PublishEpisodeUseCase publishEpisodeUseCase;
     private final GetAdminPreviewUseCase getAdminPreviewUseCase;
+    private final GetAdminEpisodeQuery getAdminEpisodeQuery;
 
     public AdminEpisodeController(
             CreateEpisodeUseCase createEpisodeUseCase,
@@ -92,7 +94,8 @@ public class AdminEpisodeController {
             CancelUploadUseCase cancelUploadUseCase,
             GetUploadStatusUseCase getUploadStatusUseCase,
             PublishEpisodeUseCase publishEpisodeUseCase,
-            GetAdminPreviewUseCase getAdminPreviewUseCase
+            GetAdminPreviewUseCase getAdminPreviewUseCase,
+            GetAdminEpisodeQuery getAdminEpisodeQuery
     ) {
         this.createEpisodeUseCase = createEpisodeUseCase;
         this.updateEpisodeUseCase = updateEpisodeUseCase;
@@ -107,9 +110,18 @@ public class AdminEpisodeController {
         this.getUploadStatusUseCase = getUploadStatusUseCase;
         this.publishEpisodeUseCase = publishEpisodeUseCase;
         this.getAdminPreviewUseCase = getAdminPreviewUseCase;
+        this.getAdminEpisodeQuery = getAdminEpisodeQuery;
     }
 
     // ===== CRUD =====
+
+    @Operation(summary = "Lấy chi tiết tập phim theo ID. Quyền truy cập: ADMIN.")
+    @GetMapping("/{id}")
+    public EpisodeResult detail(@PathVariable String movieId, @PathVariable String id) {
+        var result = getAdminEpisodeQuery.execute(id);
+        if (!movieId.equals(result.movieId())) throw new CustomException(ErrorCode.RESOURCE_NOT_FOUND);
+        return result;
+    }
 
     @Operation(summary = "Upload ảnh Thumbnail cho tập phim. Quyền truy cập: ADMIN.")
     @PostMapping(value = "/thumbnails", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

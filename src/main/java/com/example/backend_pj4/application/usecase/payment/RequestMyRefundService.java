@@ -9,9 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.backend_pj4.application.dto.payment.PaymentRefundResult;
 import com.example.backend_pj4.application.mapper.PaymentRefundResultMapper;
 import com.example.backend_pj4.application.port.in.payment.RequestMyRefundUseCase;
+import com.example.backend_pj4.application.port.in.notification.NotifyAdminsUseCase;
 import com.example.backend_pj4.common.constants.ErrorCode;
 import com.example.backend_pj4.common.constants.enums.PaymentOrderStatus;
 import com.example.backend_pj4.common.constants.enums.RefundStatus;
+import com.example.backend_pj4.common.constants.enums.NotificationType;
+import com.example.backend_pj4.common.constants.enums.NotificationReferenceType;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.PaymentRefund;
 import com.example.backend_pj4.domain.repository.PaymentOrderRepository;
@@ -22,11 +25,14 @@ public class RequestMyRefundService implements RequestMyRefundUseCase {
     private final PaymentOrderRepository orders;
     private final PaymentRefundRepository refunds;
     private final Clock clock;
+    private final NotifyAdminsUseCase notifyAdmins;
 
-    public RequestMyRefundService(PaymentOrderRepository orders, PaymentRefundRepository refunds, Clock clock) {
+    public RequestMyRefundService(PaymentOrderRepository orders, PaymentRefundRepository refunds, Clock clock,
+                                  NotifyAdminsUseCase notifyAdmins) {
         this.orders = orders;
         this.refunds = refunds;
         this.clock = clock;
+        this.notifyAdmins = notifyAdmins;
     }
 
     @Transactional
@@ -48,6 +54,9 @@ public class RequestMyRefundService implements RequestMyRefundUseCase {
                 .bankName(bankName.trim()).accountName(accountName.trim()).accountNumber(accountNumber.trim())
                 .reason(reason.trim()).status(RefundStatus.REQUESTED)
                 .requestedAt(now).createdAt(now).updatedAt(now).build();
-        return PaymentRefundResultMapper.toResult(refunds.save(refund));
+        var saved = refunds.save(refund);
+        notifyAdmins.execute(NotificationType.NEW_REFUND_REQUEST, "Yêu cầu hoàn tiền mới",
+                "Có yêu cầu hoàn tiền toàn phần cần xử lý.", NotificationReferenceType.PAYMENT_REFUND, saved.getId());
+        return PaymentRefundResultMapper.toResult(saved);
     }
 }

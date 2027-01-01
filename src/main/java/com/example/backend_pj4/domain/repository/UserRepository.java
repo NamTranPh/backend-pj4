@@ -22,5 +22,6 @@ public interface UserRepository {
     long countByRole(UserRole role);
     long countByRoleAndAccountStatus(UserRole role, AccountStatus accountStatus);
     long countBannedByRole(UserRole role);
+    List<String> findActiveAdminIds();
     void deleteById(String id);
 }

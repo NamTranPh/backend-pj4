@@ -20,7 +20,7 @@ public class MarkNotificationReadService implements MarkNotificationReadUseCase 
 
     @Override
     @Transactional
-    public void execute(String notificationId, String userId) {
+    public void execute(String notificationId, String userId, boolean isRead) {
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new CustomException(ErrorCode.RESOURCE_NOT_FOUND));
 
@@ -28,6 +28,6 @@ public class MarkNotificationReadService implements MarkNotificationReadUseCase 
             throw new CustomException(ErrorCode.ACCESS_DENIED);
         }
 
-        notificationRepository.markAsRead(notificationId);
+        notificationRepository.setReadState(notificationId, userId, isRead);
     }
 }

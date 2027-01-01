@@ -18,7 +18,8 @@ class ReportServiceTest {
     final MovieRepository movies = mock(MovieRepository.class);
     final CommentRepository comments = mock(CommentRepository.class);
     final Clock clock = Clock.fixed(Instant.parse("2026-12-13T00:00:00Z"), ZoneOffset.UTC);
-    final CreateReportService create = new CreateReportService(reports, users, movies, comments, new ReportResultMapper(), clock);
+    final CreateReportService create = new CreateReportService(reports, users, movies, comments, new ReportResultMapper(), clock,
+            mock(com.example.backend_pj4.application.port.in.notification.NotifyAdminsUseCase.class));
 
     void actor() {
         when(users.findByIdForUpdate("u")).thenReturn(Optional.of(User.builder().id("u").isBanned(false).build()));

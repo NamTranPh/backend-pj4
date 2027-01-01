@@ -16,6 +16,8 @@ import com.example.backend_pj4.common.constants.enums.AccountStatus;
 import com.example.backend_pj4.infrastructure.database.entities.UserJpaEntity;
 
 public interface UserJpaRepository extends JpaRepository<UserJpaEntity, String> {
+    @Query("select u.id from UserJpaEntity u where u.role = :role and u.accountStatus = :status and u.isBanned = false and u.deletedAt is null")
+    java.util.List<String> findActiveIdsByRole(@Param("role") UserRole role, @Param("status") AccountStatus status);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UserJpaEntity u where u.id = :id")
     Optional<UserJpaEntity> findByIdForUpdate(@Param("id") String id);

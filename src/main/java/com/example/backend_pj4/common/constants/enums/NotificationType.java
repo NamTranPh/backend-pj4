@@ -1,4 +1,4 @@
-// Enum định nghĩa các loại thông báo gửi tới người dùng (Báo cáo mới, Báo cáo được giải quyết, Tập phim mới, Hết hạn gói hội viên, Bình luận trả lời, Hệ thống).
+// Loại thông báo của tài khoản người dùng và quản trị viên.
 package com.example.backend_pj4.common.constants.enums;
 
 public enum NotificationType {
@@ -7,5 +7,7 @@ public enum NotificationType {
     NEW_EPISODE,
     MEMBERSHIP_EXPIRY,
     COMMENT_REPLY,
-    SYSTEM
+    SYSTEM,
+    NEW_REFUND_REQUEST,
+    VIDEO_PROCESSING_FAILED
 }

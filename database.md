@@ -480,21 +480,21 @@ Lý do có cột thứ hai: danh sách phân trang theo bình luận **gốc**, 
 
 ### 15. payment_refund (Phiếu hoàn tiền)
 
-| STT | Column                  | Type          | Constraint                                            | Description                                           |
-| --- | ----------------------- | ------------- | ----------------------------------------------------- | ----------------------------------------------------- |
-| 1   | id                      | UUID (String) | PRIMARY KEY                                           | ID phiếu hoàn tiền                                    |
-| 2   | payment_order_id        | UUID (String) | FOREIGN KEY (payment_order), NOT NULL                 | ID đơn thanh toán cần hoàn tiền                       |
-| 3   | user_id                 | UUID (String) | FOREIGN KEY (user), NOT NULL                          | ID người nhận tiền                                    |
-| 4   | amount                  | DECIMAL(10,2) | NOT NULL                                              | Số tiền hoàn trả (VNĐ)                                |
-| 5   | status                  | ENUM          | NOT NULL                                              | REQUESTED, COMPLETED, REJECTED                        |
-| 6   | reason                  | TEXT          | NOT NULL                                              | Lý do yêu cầu hoàn tiền                               |
-| 7   | admin_note              | TEXT          | -                                                     | Ghi chú của Admin                                     |
-| 8   | refund_transaction_code | VARCHAR(100)  | -                                                     | Mã giao dịch chuyển khoản ngân hàng hoàn tiền         |
-| 9   | processed_by            | UUID (String) | -                                                     | Admin ID người duyệt / xử lý                          |
-| 10  | requested_at            | TIMESTAMP     | NOT NULL                                              | Thời điểm tạo yêu cầu                                 |
-| 11  | processed_at            | TIMESTAMP     | -                                                     | Thời điểm xử lý xong hoặc hủy                         |
-| 12  | created_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP                             | Ngày tạo                                              |
-| 13  | updated_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | Ngày cập nhật                                         |
+| STT | Column                  | Type          | Constraint                                            | Description                                   |
+| --- | ----------------------- | ------------- | ----------------------------------------------------- | --------------------------------------------- |
+| 1   | id                      | UUID (String) | PRIMARY KEY                                           | ID phiếu hoàn tiền                            |
+| 2   | payment_order_id        | UUID (String) | FOREIGN KEY (payment_order), NOT NULL                 | ID đơn thanh toán cần hoàn tiền               |
+| 3   | user_id                 | UUID (String) | FOREIGN KEY (user), NOT NULL                          | ID người nhận tiền                            |
+| 4   | amount                  | DECIMAL(10,2) | NOT NULL                                              | Số tiền hoàn trả (VNĐ)                        |
+| 5   | status                  | ENUM          | NOT NULL                                              | REQUESTED, COMPLETED, REJECTED                |
+| 6   | reason                  | TEXT          | NOT NULL                                              | Lý do yêu cầu hoàn tiền                       |
+| 7   | admin_note              | TEXT          | -                                                     | Ghi chú của Admin                             |
+| 8   | refund_transaction_code | VARCHAR(100)  | -                                                     | Mã giao dịch chuyển khoản ngân hàng hoàn tiền |
+| 9   | processed_by            | UUID (String) | -                                                     | Admin ID người duyệt / xử lý                  |
+| 10  | requested_at            | TIMESTAMP     | NOT NULL                                              | Thời điểm tạo yêu cầu                         |
+| 11  | processed_at            | TIMESTAMP     | -                                                     | Thời điểm xử lý xong hoặc hủy                 |
+| 12  | created_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP                             | Ngày tạo                                      |
+| 13  | updated_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | Ngày cập nhật                                 |
 
 **Index:**
 
@@ -577,7 +577,7 @@ Lý do có cột thứ hai: danh sách phân trang theo bình luận **gốc**, 
 **Index:**
 
 - PRIMARY KEY: id
-- INDEX: idx_notification_user_id, idx_notification_type, idx_notification_created_at, idx_notification_deleted_at
+- INDEX: idx_notification_user_id, idx_notification_type, idx_notification_created_at, idx_notification_deleted_at, idx_notification_user_deleted_created (V10)
 
 ---
 
@@ -780,27 +780,27 @@ Một user chỉ cộng một lượt cho một phim (kể cả phim bộ) trong
 
 ## Enums Summary
 
-| Enum                      | Values                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| UserRole                  | ADMIN, USER                                                                        |
-| AccountStatus             | ACTIVE, INACTIVE                                                                   |
-| GenreStatus               | ACTIVE, INACTIVE                                                                   |
-| MovieType                 | SINGLE, SERIES                                                                     |
-| VideoStatus               | DRAFT, PROCESSING, READY, PUBLISHED, FAILED, REJECTED, BANNED                      |
-| VideoVisibility           | PUBLIC, PRIVATE, MEMBERS_ONLY                                                      |
-| OtpType                   | REGISTRATION, PASSWORD_RESET                                                       |
-| UploadType                | AVATAR, POSTER, VIDEO                                                              |
-| MembershipPaymentStatus   | PENDING, PAID, FAILED, REFUNDED                                                    |
-| PaymentOrderStatus        | PENDING, COMPLETED, FAILED, CANCELLED, REFUNDED                                    |
-| RefundStatus              | REQUESTED, COMPLETED, REJECTED                                                     |
-| PaymentGateway            | VNPAY, MOMO, PAYOS                                                                 |
-| PaymentStatus             | PENDING, COMPLETED, FAILED, REFUNDED                                               |
-| SortOrder                 | asc, desc                                                                          |
-| NotificationType          | NEW_REPORT, REPORT_RESOLVED, NEW_EPISODE, MEMBERSHIP_EXPIRY, COMMENT_REPLY, SYSTEM |
-| NotificationReferenceType | REPORT, MOVIE, EPISODE, COMMENT, MEMBERSHIP                                        |
-| ReportTargetType          | COMMENT, MOVIE, USER                                                               |
-| ReportReason              | SPAM, INAPPROPRIATE, COPYRIGHT, BROKEN_CONTENT, OTHER                              |
-| ReportStatus              | PENDING, REVIEWING, RESOLVED, REJECTED                                             |
+| Enum                      | Values                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| UserRole                  | ADMIN, USER                                                                                                                     |
+| AccountStatus             | ACTIVE, INACTIVE                                                                                                                |
+| GenreStatus               | ACTIVE, INACTIVE                                                                                                                |
+| MovieType                 | SINGLE, SERIES                                                                                                                  |
+| VideoStatus               | DRAFT, PROCESSING, READY, PUBLISHED, FAILED, REJECTED, BANNED                                                                   |
+| VideoVisibility           | PUBLIC, PRIVATE, MEMBERS_ONLY                                                                                                   |
+| OtpType                   | REGISTRATION, PASSWORD_RESET                                                                                                    |
+| UploadType                | AVATAR, POSTER, VIDEO                                                                                                           |
+| MembershipPaymentStatus   | PENDING, PAID, FAILED, REFUNDED                                                                                                 |
+| PaymentOrderStatus        | PENDING, COMPLETED, FAILED, CANCELLED, REFUNDED                                                                                 |
+| RefundStatus              | REQUESTED, COMPLETED, REJECTED                                                                                                  |
+| PaymentGateway            | VNPAY, MOMO, PAYOS                                                                                                              |
+| PaymentStatus             | PENDING, COMPLETED, FAILED, REFUNDED                                                                                            |
+| SortOrder                 | asc, desc                                                                                                                       |
+| NotificationType          | NEW_REPORT, REPORT_RESOLVED, NEW_EPISODE, MEMBERSHIP_EXPIRY, COMMENT_REPLY, SYSTEM, NEW_REFUND_REQUEST, VIDEO_PROCESSING_FAILED |
+| NotificationReferenceType | REPORT, MOVIE, EPISODE, COMMENT, MEMBERSHIP, PAYMENT_REFUND                                                                     |
+| ReportTargetType          | COMMENT, MOVIE, USER                                                                                                            |
+| ReportReason              | SPAM, INAPPROPRIATE, COPYRIGHT, BROKEN_CONTENT, OTHER                                                                           |
+| ReportStatus              | PENDING, REVIEWING, RESOLVED, REJECTED                                                                                          |
 
 ---
 

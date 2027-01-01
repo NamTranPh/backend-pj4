@@ -7,6 +7,7 @@ import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.common.annotation.AuthResultUser;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,6 +20,8 @@ import com.example.backend_pj4.application.port.in.notification.CountUnreadNotif
 import com.example.backend_pj4.application.port.in.notification.ListUserNotificationsQuery;
 import com.example.backend_pj4.domain.repository.filter.NotificationFilter;
 import com.example.backend_pj4.application.port.in.notification.MarkNotificationReadUseCase;
+import com.example.backend_pj4.application.port.in.notification.MarkAllNotificationsReadUseCase;
+import com.example.backend_pj4.application.port.in.notification.DeleteMyNotificationUseCase;
 import com.example.backend_pj4.infrastructure.security.AppUserDetails;
 import com.example.backend_pj4.presentation.notification.request.RequestNotificationDto;
 import com.example.backend_pj4.presentation.common.request.PageableFactory;
@@ -37,15 +40,21 @@ public class NotificationController {
     private final ListUserNotificationsQuery listUserNotificationsQuery;
     private final MarkNotificationReadUseCase markNotificationReadUseCase;
     private final CountUnreadNotificationsUseCase countUnreadNotificationsUseCase;
+    private final MarkAllNotificationsReadUseCase markAllNotificationsReadUseCase;
+    private final DeleteMyNotificationUseCase deleteMyNotificationUseCase;
 
     public NotificationController(
             ListUserNotificationsQuery listUserNotificationsQuery,
             MarkNotificationReadUseCase markNotificationReadUseCase,
-            CountUnreadNotificationsUseCase countUnreadNotificationsUseCase
+            CountUnreadNotificationsUseCase countUnreadNotificationsUseCase,
+            MarkAllNotificationsReadUseCase markAllNotificationsReadUseCase,
+            DeleteMyNotificationUseCase deleteMyNotificationUseCase
     ) {
         this.listUserNotificationsQuery = listUserNotificationsQuery;
         this.markNotificationReadUseCase = markNotificationReadUseCase;
         this.countUnreadNotificationsUseCase = countUnreadNotificationsUseCase;
+        this.markAllNotificationsReadUseCase = markAllNotificationsReadUseCase;
+        this.deleteMyNotificationUseCase = deleteMyNotificationUseCase;
     }
 
     @Operation(summary = "Lấy danh sách thông báo của người dùng hiện tại. Quyền truy cập: Người dùng đã đăng nhập.")
@@ -74,7 +83,31 @@ public class NotificationController {
             @AuthResultUser UserDetails userDetails
     ) {
         String userId = resolveUserId(userDetails);
-        markNotificationReadUseCase.execute(id, userId);
+        markNotificationReadUseCase.execute(id, userId, true);
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Đánh dấu thông báo chưa đọc. Quyền truy cập: Người dùng đã đăng nhập.")
+    @PutMapping("/{id}/unread")
+    public ResponseEntity<Void> markAsUnread(
+            @PathVariable String id,
+            @AuthResultUser UserDetails userDetails
+    ) {
+        markNotificationReadUseCase.execute(id, resolveUserId(userDetails), false);
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Đánh dấu tất cả thông báo đã đọc. Quyền truy cập: Người dùng đã đăng nhập.")
+    @PutMapping("/read-all")
+    public ResponseEntity<Void> markAllAsRead(@AuthResultUser UserDetails userDetails) {
+        markAllNotificationsReadUseCase.execute(resolveUserId(userDetails));
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Xóa thông báo của tài khoản hiện tại. Quyền truy cập: Người dùng đã đăng nhập.")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable String id, @AuthResultUser UserDetails userDetails) {
+        deleteMyNotificationUseCase.execute(id, resolveUserId(userDetails));
         return ResponseEntity.ok().build();
     }
 

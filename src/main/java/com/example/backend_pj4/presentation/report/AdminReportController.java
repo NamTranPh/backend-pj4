@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.backend_pj4.application.command.report.ResolveReportCommand;
 import com.example.backend_pj4.application.dto.report.ReportResult;
 import com.example.backend_pj4.application.port.in.report.ListReportsAdminQuery;
+import com.example.backend_pj4.application.port.in.report.GetAdminReportQuery;
 import com.example.backend_pj4.application.port.in.report.ResolveReportUseCase;
 import com.example.backend_pj4.common.annotation.AuthRequired;
 import com.example.backend_pj4.common.annotation.AuthResultUser;
@@ -36,6 +37,11 @@ import lombok.RequiredArgsConstructor;
 public class AdminReportController {
     private final ResolveReportUseCase write;
     private final ListReportsAdminQuery list;
+    private final GetAdminReportQuery detail;
+
+    @Operation(summary = "Lấy chi tiết báo cáo theo ID. Quyền truy cập: ADMIN.")
+    @GetMapping("/{id}")
+    public ReportResult detail(@PathVariable String id) { return detail.execute(id); }
 
     @Operation(summary = "Giải quyết báo cáo. Quyền truy cập: ADMIN.")
     @PatchMapping("/{id}/resolve")

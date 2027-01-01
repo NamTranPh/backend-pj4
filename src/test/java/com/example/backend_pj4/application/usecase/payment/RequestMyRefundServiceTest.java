@@ -76,6 +76,7 @@ class RequestMyRefundServiceTest {
 
     private RequestMyRefundService serviceAt(String instant) {
         return new RequestMyRefundService(orders, refunds, Clock.fixed(
-                LocalDateTime.parse(instant.replace("Z", "")).atZone(ZoneId.systemDefault()).toInstant(), ZoneOffset.UTC));
+                LocalDateTime.parse(instant.replace("Z", "")).atZone(ZoneId.systemDefault()).toInstant(), ZoneOffset.UTC),
+                org.mockito.Mockito.mock(com.example.backend_pj4.application.port.in.notification.NotifyAdminsUseCase.class));
     }
 }
