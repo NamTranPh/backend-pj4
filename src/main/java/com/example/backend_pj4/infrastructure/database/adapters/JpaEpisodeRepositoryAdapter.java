@@ -86,6 +86,11 @@ public class JpaEpisodeRepositoryAdapter implements EpisodeRepository {
     }
 
     @Override
+    public int softDeleteByIdAndMovieId(String id, String movieId) {
+        return episodeJpaRepository.softDeleteByIdAndMovieId(id, movieId);
+    }
+
+    @Override
     public List<Episode> findStuckProcessingEpisodes(LocalDateTime threshold) {
         return episodeJpaRepository.findStuckProcessingEpisodes(VideoStatus.PROCESSING, threshold)
                 .stream()

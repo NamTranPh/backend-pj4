@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Repository;
 
+import com.example.backend_pj4.common.constants.enums.UserRole;
+import com.example.backend_pj4.common.constants.enums.AccountStatus;
 import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.domain.model.User;
@@ -17,6 +19,10 @@ import com.example.backend_pj4.infrastructure.database.repositories.UserJpaRepos
 
 @Repository
 public class JpaUserRepositoryAdapter implements UserRepository {
+    @Override
+    public List<String> findActiveAdminIds() {
+        return userJpaRepository.findActiveIdsByRole(UserRole.ADMIN, AccountStatus.ACTIVE);
+    }
     @Override
     public Optional<User> findByIdForUpdate(String id) {
         return userJpaRepository.findByIdForUpdate(id).map(userPersistenceMapper::toDomain);
@@ -54,7 +60,7 @@ public class JpaUserRepositoryAdapter implements UserRepository {
     @Override
     public PageResult<User> find(UserFilter filter, PageQuery query) {
         return PageableMapper.toPageResult(
-                userJpaRepository.searchAll(filter.q(), PageableMapper.toPageable(query)),
+                userJpaRepository.searchUsers(UserRole.USER, filter.q(), PageableMapper.toPageable(query)),
                 userPersistenceMapper::toDomain);
     }
 
@@ -66,6 +72,21 @@ public class JpaUserRepositoryAdapter implements UserRepository {
     @Override
     public boolean existsByEmail(String email) {
         return userJpaRepository.existsByEmail(email);
+    }
+
+    @Override
+    public long countByRole(UserRole role) {
+        return userJpaRepository.countByRole(role);
+    }
+
+    @Override
+    public long countByRoleAndAccountStatus(UserRole role, AccountStatus accountStatus) {
+        return userJpaRepository.countByRoleAndAccountStatus(role, accountStatus);
+    }
+
+    @Override
+    public long countBannedByRole(UserRole role) {
+        return userJpaRepository.countByRoleAndIsBannedTrue(role);
     }
 
     @Override

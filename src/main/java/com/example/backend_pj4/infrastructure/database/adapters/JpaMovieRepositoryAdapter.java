@@ -16,6 +16,7 @@ import com.example.backend_pj4.common.constants.enums.MovieType;
 import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.domain.model.Movie;
+import com.example.backend_pj4.domain.model.MovieStatisticsSnapshot;
 import com.example.backend_pj4.domain.repository.MovieRepository;
 import com.example.backend_pj4.domain.repository.filter.MovieFilter;
 import com.example.backend_pj4.infrastructure.database.entities.MovieJpaEntity;
@@ -25,6 +26,15 @@ import com.example.backend_pj4.infrastructure.database.specifications.MovieSpeci
 
 @Repository
 public class JpaMovieRepositoryAdapter implements MovieRepository {
+    @Override
+    public MovieStatisticsSnapshot getAdminStatistics() {
+        return movieJpaRepository.getAdminStatistics(
+                VideoStatus.READY,
+                VideoVisibility.PUBLIC,
+                VideoStatus.PROCESSING,
+                VideoStatus.FAILED);
+    }
+
     @Override
     public int incrementViewCount(String id) { return movieJpaRepository.incrementViewCount(id); }
 

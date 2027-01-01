@@ -4,6 +4,7 @@ import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.GeneratedColumn;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -14,7 +15,9 @@ import java.util.List;
 
 @Entity
 @Table(name = "episode",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"movie_id", "episode_number"}),
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_episode_movie_active_number",
+                columnNames = {"movie_id", "active_episode_number"}),
         indexes = {
                 @Index(name = "idx_episode_episode_number", columnList = "episode_number"),
                 @Index(name = "idx_episode_status", columnList = "status"),
@@ -36,12 +39,17 @@ public class EpisodeJpaEntity {
     @Column(name = "episode_number", nullable = false)
     private Integer episodeNumber;
 
+    @GeneratedColumn("CASE WHEN deleted_at IS NULL THEN episode_number ELSE NULL END")
+    @Column(name = "active_episode_number", insertable = false, updatable = false)
+    private Integer activeEpisodeNumber;
+
     @Column(name = "title")
     private String title;
 
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    /** Canonical duration unit is seconds. */
     @Column(name = "duration")
     private Integer duration;
 
@@ -72,6 +80,9 @@ public class EpisodeJpaEntity {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
+
+    @Column(name = "deleted_with_movie", nullable = false)
+    private Boolean deletedWithMovie = false;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

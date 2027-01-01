@@ -1,6 +1,9 @@
 package com.example.backend_pj4.application.usecase.streaming;
 
 import com.example.backend_pj4.application.port.out.FileStorageService;
+import com.example.backend_pj4.application.port.in.notification.NotifyAdminsUseCase;
+import com.example.backend_pj4.common.constants.enums.NotificationType;
+import com.example.backend_pj4.common.constants.enums.NotificationReferenceType;
 
 import com.example.backend_pj4.infrastructure.config.properties.MinioProperties;
 
@@ -29,6 +32,7 @@ public class VideoPublicationService {
     private final VideoPublicationRepository publications;
     private final MovieRepository movies;
     private final EpisodeRepository episodes;
+    private final NotifyAdminsUseCase notifyAdmins;
 
     private final FileStorageService storage;
     private final MinioProperties buckets;
@@ -88,6 +92,8 @@ public class VideoPublicationService {
                         .duration(result.durationSeconds()).build());
             } else if (episode.getMasterPlaylistKey() == null) {
                 episodes.save(episode.toBuilder().status(VideoStatus.FAILED).build());
+                if (episode.getStatus() != VideoStatus.FAILED) notifyAdmins.execute(NotificationType.VIDEO_PROCESSING_FAILED,
+                        "Tập phim xử lý thất bại", "Kiểm tra và thử xuất bản lại tập phim.", NotificationReferenceType.EPISODE, episode.getId());
             }
         } else {
             var movie = movies.findById(p.contentId()).orElseThrow();
@@ -97,6 +103,8 @@ public class VideoPublicationService {
                         .duration(result.durationSeconds()).build());
             } else if (movie.getMasterPlaylistKey() == null) {
                 movies.save(movie.toBuilder().status(VideoStatus.FAILED).build());
+                if (movie.getStatus() != VideoStatus.FAILED) notifyAdmins.execute(NotificationType.VIDEO_PROCESSING_FAILED,
+                        "Phim xử lý thất bại", "Kiểm tra và thử xuất bản lại phim.", NotificationReferenceType.MOVIE, movie.getId());
             }
         }
         return result != null;

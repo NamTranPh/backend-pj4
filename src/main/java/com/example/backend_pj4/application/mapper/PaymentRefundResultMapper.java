@@ -9,6 +9,10 @@ public class PaymentRefundResultMapper {
     }
 
     public static PaymentRefundResult toResult(PaymentRefund refund) {
+        return toResult(refund, refund != null ? refund.getUserAvatarUrl() : null);
+    }
+
+    public static PaymentRefundResult toResult(PaymentRefund refund, String userAvatarUrl) {
         if (refund == null) {
             return null;
         }
@@ -17,7 +21,13 @@ public class PaymentRefundResultMapper {
                 refund.getId(),
                 refund.getPaymentOrderId(),
                 refund.getUserId(),
+                refund.getUserName(),
+                userAvatarUrl,
                 refund.getAmount(),
+                refund.getPlanName(),
+                refund.getBankName(),
+                refund.getAccountName(),
+                refund.getAccountNumber(),
                 refund.getStatus() != null ? refund.getStatus().name() : null,
                 refund.getReason(),
                 refund.getAdminNote(),

@@ -58,8 +58,9 @@ class VideoPublicationFlowTest {
         var part = new RecordUploadPartCommand(session.id(), 1, "a".repeat(32), 1024);
         record.execute(part);
         record.execute(part);
-        when(storage.inspectObject(buckets.getBucketRaw(), raw)).thenReturn(Optional.empty(),
-                Optional.of(new FileStorageService.ObjectInfo(1024, Instant.now())));
+        when(storage.inspectObject(buckets.getBucketRaw(), raw))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new FileStorageService.ObjectInfo(1024, Instant.now())));
         assertThat(complete.execute(session.id()).parts()).hasSize(1);
         complete.execute(session.id());
         verify(storage, times(1)).completeMultipartUpload(eq(buckets.getBucketRaw()), eq(raw), anyString(), anyList());
@@ -90,9 +91,10 @@ class VideoPublicationFlowTest {
         Instant t = Instant.parse("2026-01-01T00:00:00Z");
         when(storage.inspectObject(buckets.getBucketProcessed(), master))
                 .thenReturn(Optional.of(new FileStorageService.ObjectInfo(200, t)));
-        when(storage.inspectObject(buckets.getBucketRaw(), raw)).thenReturn(Optional.empty(),
-                Optional.of(new FileStorageService.ObjectInfo(100, t.minusSeconds(10))),
-                Optional.of(new FileStorageService.ObjectInfo(100, t.plusSeconds(10))));
+        when(storage.inspectObject(buckets.getBucketRaw(), raw))
+                        .thenReturn(Optional.empty())
+                        .thenReturn(Optional.of(new FileStorageService.ObjectInfo(100, t.minusSeconds(10))))
+                        .thenReturn(Optional.of(new FileStorageService.ObjectInfo(100, t.plusSeconds(10))));
         assertThat(processor.pending("movie", false, raw, master)).isEmpty();
         assertThat(processor.pending("movie", false, raw, master)).isEmpty();
         assertThat(processor.pending("movie", false, raw, master)).isPresent();
@@ -104,7 +106,8 @@ class VideoPublicationFlowTest {
         var session = start.execute(new StartUploadCommand("movie", "movie", "clip.mp4", 1024));
         record.execute(new RecordUploadPartCommand(session.id(), 1, "a".repeat(32), 1024));
         when(storage.inspectObject(buckets.getBucketRaw(), session.rawFileKey()))
-                .thenReturn(Optional.empty(), Optional.of(new FileStorageService.ObjectInfo(1000, Instant.now())));
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new FileStorageService.ObjectInfo(1000, Instant.now())));
         assertThatThrownBy(() -> complete.execute(session.id()))
                 .isInstanceOf(com.example.backend_pj4.common.exceptions.CustomException.class);
         assertThat(jobs.find(session.rawFileKey())).isEmpty();

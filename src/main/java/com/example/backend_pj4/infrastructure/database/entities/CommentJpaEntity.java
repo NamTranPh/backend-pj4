@@ -67,6 +67,15 @@ public class CommentJpaEntity {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Column(name = "deleted_by_user_id", length = 36)
+    private String deletedByUserId;
+
+    @Column(name = "deletion_root_id", length = 255)
+    private String deletionRootId;
+
+    @Column(name = "moderation_reason", columnDefinition = "TEXT")
+    private String moderationReason;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -111,5 +120,8 @@ public class CommentJpaEntity {
     public void setIsApproved(Boolean isApproved) { this.isApproved = isApproved; }
     public void setLikeCount(Integer likeCount) { this.likeCount = likeCount; }
     public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
+    public void setDeletedByUserId(String deletedByUserId) { this.deletedByUserId = deletedByUserId; }
+    public void setDeletionRootId(String deletionRootId) { this.deletionRootId = deletionRootId; }
+    public void setModerationReason(String moderationReason) { this.moderationReason = moderationReason; }
 }
 

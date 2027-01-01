@@ -12,6 +12,8 @@ public interface NotificationRepository {
     Optional<Notification> findById(String id);
     PageResult<Notification> find(NotificationFilter filter, PageQuery query);
     long countUnreadByUserId(String userId);
-    void markAsRead(String id);
+    void setReadState(String id, String userId, boolean isRead);
+    void markAllAsRead(String userId);
+    void softDelete(String id, String userId);
     void deleteById(String id);
 }

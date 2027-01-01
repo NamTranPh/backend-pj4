@@ -105,8 +105,9 @@ public enum ErrorCode {
     // Các lỗi cho phân hệ Hoàn tiền (Refund)
     REFUND_NOT_FOUND("Refund request not found.", HttpStatus.NOT_FOUND),
     REFUND_CANNOT_BE_PROCESSED("Refund request cannot be processed in its current status.", HttpStatus.BAD_REQUEST),
-    REFUND_CANNOT_BE_CANCELLED("Refund request cannot be cancelled in its current status.", HttpStatus.BAD_REQUEST),
     PAYMENT_ORDER_NOT_REFUNDABLE("Payment order is not eligible for refund.", HttpStatus.BAD_REQUEST),
+    REFUND_WINDOW_EXPIRED("Refund requests are allowed within 24 hours of payment completion.", HttpStatus.BAD_REQUEST),
+    REFUND_ALREADY_REQUESTED("A refund request already exists for this payment order.", HttpStatus.CONFLICT),
 
     // ===== STREAMING =====
     EPISODE_NOT_READY("Episode is not ready for playback.", HttpStatus.BAD_REQUEST),

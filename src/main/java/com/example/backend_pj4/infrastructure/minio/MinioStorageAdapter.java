@@ -103,8 +103,6 @@ public class MinioStorageAdapter implements FileStorageService {
     @Override
     public String getPresignedPreviewUrl(String bucket, String objectKey, int expirySeconds, String contentType) {
         try {
-            // Object raw được upload với Content-Type application/octet-stream, nên phải ghi đè
-            // response-content-type thì thẻ <video> mới nhận diện được định dạng.
             Map<String, String> responseParams = new HashMap<>();
             responseParams.put("response-content-type", contentType);
             responseParams.put("response-content-disposition", "inline");

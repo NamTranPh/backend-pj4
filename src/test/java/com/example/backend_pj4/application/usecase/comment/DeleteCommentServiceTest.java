@@ -65,7 +65,7 @@ class DeleteCommentServiceTest {
     @SuppressWarnings("unchecked")
     private Collection<String> deletedIds() {
         ArgumentCaptor<Collection<String>> captor = ArgumentCaptor.forClass(Collection.class);
-        verify(commentRepository).softDeleteByIds(captor.capture());
+        verify(commentRepository).softDeleteByIds(captor.capture(), any(), any());
         return captor.getValue();
     }
 
@@ -75,7 +75,7 @@ class DeleteCommentServiceTest {
                 .thenReturn(Optional.of(comment("root", null, null, OWNER)));
         givenThread();
 
-        service.execute("root", OWNER, false);
+        service.execute("root", OWNER);
 
         assertThat(deletedIds()).containsExactlyInAnyOrder("root", "c2", "c3", "c4");
     }
@@ -86,7 +86,7 @@ class DeleteCommentServiceTest {
                 .thenReturn(Optional.of(comment("c2", "root", "root", OWNER)));
         givenThread();
 
-        service.execute("c2", OWNER, false);
+        service.execute("c2", OWNER);
 
         // c4 là nhánh khác của cùng một luồng, không được đụng tới.
         assertThat(deletedIds()).containsExactlyInAnyOrder("c2", "c3");
@@ -97,23 +97,22 @@ class DeleteCommentServiceTest {
         when(commentRepository.findById("root"))
                 .thenReturn(Optional.of(comment("root", null, null, OWNER)));
 
-        assertThatThrownBy(() -> service.execute("root", OTHER, false))
+        assertThatThrownBy(() -> service.execute("root", OTHER))
                 .isInstanceOf(CustomException.class)
                 .extracting(e -> ((CustomException) e).getErrorCode())
                 .isEqualTo(ErrorCode.COMMENT_NOT_OWNED);
 
-        verify(commentRepository, never()).softDeleteByIds(any());
+        verify(commentRepository, never()).softDeleteByIds(any(), any(), any());
     }
 
     @Test
-    void admin_xoa_duoc_binhLuan_cua_nguoiKhac() {
+    void admin_khong_xoa_duoc_binhLuan_cua_nguoiKhac() {
         when(commentRepository.findById("root"))
                 .thenReturn(Optional.of(comment("root", null, null, OWNER)));
-        givenThread();
-
-        service.execute("root", OTHER, true);
-
-        assertThat(deletedIds()).contains("root");
+        assertThatThrownBy(() -> service.execute("root", OTHER))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.COMMENT_NOT_OWNED);
     }
 
     @Test
@@ -122,7 +121,7 @@ class DeleteCommentServiceTest {
                 .thenReturn(Optional.of(comment("root", null, null, OWNER)));
         givenThread();
 
-        service.execute("root", OWNER, false);
+        service.execute("root", OWNER);
 
         verify(commentListCache).bumpVersion(MOVIE_ID);
     }
@@ -131,7 +130,7 @@ class DeleteCommentServiceTest {
     void binhLuanKhongTonTai_bao_loi_khongTimThay() {
         when(commentRepository.findById("khong-co")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.execute("khong-co", OWNER, false))
+        assertThatThrownBy(() -> service.execute("khong-co", OWNER))
                 .isInstanceOf(CustomException.class)
                 .extracting(e -> ((CustomException) e).getErrorCode())
                 .isEqualTo(ErrorCode.COMMENT_NOT_FOUND);

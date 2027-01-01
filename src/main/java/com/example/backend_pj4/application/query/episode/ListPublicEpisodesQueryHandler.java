@@ -47,6 +47,7 @@ public class ListPublicEpisodesQueryHandler implements ListPublicEpisodesQuery {
 
     private PublicEpisodeResult toResult(Episode episode) {
         return new PublicEpisodeResult(
+                episode.getId(),
                 episode.getEpisodeNumber(),
                 episode.getTitle(),
                 episode.getDescription(),

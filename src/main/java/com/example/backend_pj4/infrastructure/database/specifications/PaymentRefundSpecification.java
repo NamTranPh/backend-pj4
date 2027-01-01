@@ -55,8 +55,13 @@ public final class PaymentRefundSpecification {
                 String pattern = "%" + filter.search().toLowerCase().trim() + "%";
                 Predicate reason = cb.like(cb.lower(root.get("reason")), pattern);
                 Predicate code = cb.like(cb.lower(root.get("refundTransactionCode")), pattern);
+                Predicate refundId = cb.like(cb.lower(root.get("id")), pattern);
+                Predicate paymentOrderId = cb.like(cb.lower(root.get("paymentOrder").get("id")), pattern);
+                Predicate paymentOrderCode = cb.like(
+                        cb.lower(root.get("paymentOrder").get("transactionCode")), pattern);
+                Predicate userName = cb.like(cb.lower(root.get("user").get("name")), pattern);
                 Predicate userEmail = cb.like(cb.lower(root.get("user").get("email")), pattern);
-                predicates.add(cb.or(reason, code, userEmail));
+                predicates.add(cb.or(refundId, paymentOrderId, paymentOrderCode, userName, userEmail, reason, code));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));

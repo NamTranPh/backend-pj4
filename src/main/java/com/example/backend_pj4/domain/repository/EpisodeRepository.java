@@ -23,5 +23,6 @@ public interface EpisodeRepository {
     List<Episode> findByMovieIdOrderByEpisodeNumber(String movieId);
     long countByMovieIdAndStatus(String movieId, VideoStatus status);
     void deleteById(String id);
+    int softDeleteByIdAndMovieId(String id, String movieId);
     List<Episode> findStuckProcessingEpisodes(LocalDateTime threshold);
 }

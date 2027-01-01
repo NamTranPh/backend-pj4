@@ -13,6 +13,8 @@ import lombok.Getter;
 public class PaymentOrder {
     private String id;
     private String userId;
+    private String userName;
+    private String userAvatarUrl;
     private String membershipPlanId;
     private String planName;
     private BigDecimal price;

@@ -19,7 +19,6 @@ import com.example.backend_pj4.application.port.in.comment.LikeCommentUseCase;
 import com.example.backend_pj4.application.port.in.comment.UpdateCommentUseCase;
 import com.example.backend_pj4.common.annotation.AuthRequired;
 import com.example.backend_pj4.common.annotation.AuthResultUser;
-import com.example.backend_pj4.common.constants.enums.UserRole;
 import com.example.backend_pj4.infrastructure.security.AppUserDetails;
 import com.example.backend_pj4.presentation.comment.request.CreateCommentRequest;
 import com.example.backend_pj4.presentation.comment.request.UpdateCommentRequest;
@@ -80,7 +79,7 @@ public class CommentController {
     }
 
     @Operation(summary = "Xoá bình luận cùng toàn bộ nhánh trả lời bên dưới nó. "
-            + "Quyền truy cập: Chủ sở hữu bình luận hoặc ADMIN.")
+            + "Quyền truy cập: Chủ sở hữu bình luận.")
     @DeleteMapping("/comments/{commentId}")
     public ResponseEntity<Void> delete(
             @PathVariable String commentId,
@@ -88,8 +87,7 @@ public class CommentController {
     ) {
         deleteCommentUseCase.execute(
                 commentId,
-                AppUserDetails.userIdOf(userDetails),
-                AppUserDetails.roleOf(userDetails) == UserRole.ADMIN);
+                AppUserDetails.userIdOf(userDetails));
 
         return ResponseEntity.ok().build();
     }

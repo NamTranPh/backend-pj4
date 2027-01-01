@@ -24,6 +24,9 @@ public class CommentPersistenceMapper {
                 .isApproved(entity.getIsApproved())
                 .likeCount(entity.getLikeCount())
                 .deletedAt(entity.getDeletedAt())
+                .deletedByUserId(entity.getDeletedByUserId())
+                .deletionRootId(entity.getDeletionRootId())
+                .moderationReason(entity.getModerationReason())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .build();
@@ -38,6 +41,9 @@ public class CommentPersistenceMapper {
         entity.setLikeCount(domain.getLikeCount());
         entity.setRootId(domain.getRootId());
         entity.setDeletedAt(domain.getDeletedAt());
+        entity.setDeletedByUserId(domain.getDeletedByUserId());
+        entity.setDeletionRootId(domain.getDeletionRootId());
+        entity.setModerationReason(domain.getModerationReason());
         if (domain.getUserId() != null) {
             UserJpaEntity user = new UserJpaEntity();
             user.setId(domain.getUserId());

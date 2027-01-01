@@ -2,12 +2,16 @@ package com.example.backend_pj4.infrastructure.database.adapters;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 import org.springframework.stereotype.Repository;
 
 import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.domain.model.PaymentRefund;
+import com.example.backend_pj4.domain.model.RefundStatisticsSnapshot;
+import com.example.backend_pj4.common.constants.enums.RefundStatus;
 import com.example.backend_pj4.domain.repository.PaymentRefundRepository;
 import com.example.backend_pj4.domain.repository.filter.PaymentRefundFilter;
 import com.example.backend_pj4.infrastructure.database.mappers.PaymentRefundPersistenceMapper;
@@ -37,6 +41,11 @@ public class JpaPaymentRefundRepositoryAdapter implements PaymentRefundRepositor
     }
 
     @Override
+    public Optional<PaymentRefund> findByIdForUpdate(String id) {
+        return jpaRepository.findByIdForUpdate(id).map(mapper::toDomain);
+    }
+
+    @Override
     public List<PaymentRefund> findByPaymentOrderId(String paymentOrderId) {
         return jpaRepository.findByPaymentOrder_IdOrderByCreatedAtDesc(paymentOrderId).stream()
                 .map(mapper::toDomain)
@@ -49,5 +58,15 @@ public class JpaPaymentRefundRepositoryAdapter implements PaymentRefundRepositor
         var pageable = PageableMapper.toPageable(query);
         var page = jpaRepository.findAll(spec, pageable);
         return PageableMapper.toPageResult(page, mapper::toDomain);
+    }
+
+    @Override
+    public RefundStatisticsSnapshot getStatistics(LocalDate fromDate, LocalDate toDate) {
+        return jpaRepository.getStatistics(
+                fromDate != null ? fromDate.atStartOfDay() : null,
+                toDate != null ? toDate.atTime(LocalTime.MAX) : null,
+                RefundStatus.COMPLETED,
+                RefundStatus.REQUESTED,
+                RefundStatus.REJECTED);
     }
 }

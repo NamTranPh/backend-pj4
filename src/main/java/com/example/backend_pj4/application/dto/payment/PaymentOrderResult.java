@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 public record PaymentOrderResult(
         String id,
+        String userName,
+        String userAvatarUrl,
         String planName,
         BigDecimal price,
         String status,

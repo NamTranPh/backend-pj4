@@ -19,6 +19,9 @@ public interface EpisodeJpaRepository extends JpaRepository<EpisodeJpaEntity, St
     @org.springframework.data.jpa.repository.Modifying
     @Query("update EpisodeJpaEntity e set e.viewCount = coalesce(e.viewCount, 0) + 1 where e.id = :id and e.deletedAt is null")
     int incrementViewCount(@Param("id") String id);
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "UPDATE episode SET deleted_at = NOW(6), deleted_with_movie = FALSE WHERE id = :id AND movie_id = :movieId AND deleted_at IS NULL", nativeQuery = true)
+    int softDeleteByIdAndMovieId(@Param("id") String id, @Param("movieId") String movieId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from EpisodeJpaEntity e where e.id = :id")
     Optional<EpisodeJpaEntity> lockById(@Param("id") String id);

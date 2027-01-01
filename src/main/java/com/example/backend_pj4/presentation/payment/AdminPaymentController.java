@@ -1,9 +1,6 @@
 package com.example.backend_pj4.presentation.payment;
 
-import java.time.LocalDate;
-
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -11,7 +8,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.backend_pj4.application.dto.payment.AdminPaymentDetailResult;
@@ -27,6 +23,7 @@ import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.presentation.common.request.PageableFactory;
 import com.example.backend_pj4.presentation.payment.request.AdminCancelPaymentRequest;
 import com.example.backend_pj4.presentation.payment.request.RequestAdminPaymentDto;
+import com.example.backend_pj4.presentation.payment.request.PaymentStatisticsQuery;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -93,9 +90,9 @@ public class AdminPaymentController {
     @Operation(summary = "Thống kê báo cáo doanh thu & tỷ lệ giao dịch. Quyền truy cập: ADMIN.")
     @GetMapping("/statistics")
     public ResponseEntity<AdminPaymentStatisticsResult> getStatistics(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate
+            @ParameterObject @ModelAttribute PaymentStatisticsQuery query
     ) {
-        return ResponseEntity.ok(getPaymentStatisticsAdminQuery.execute(fromDate, toDate));
+        return ResponseEntity.ok(getPaymentStatisticsAdminQuery.execute(
+                query.getFromDate(), query.getToDate()));
     }
 }

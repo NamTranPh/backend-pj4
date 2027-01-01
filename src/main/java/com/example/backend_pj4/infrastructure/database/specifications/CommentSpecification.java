@@ -13,6 +13,7 @@ import com.example.backend_pj4.domain.repository.filter.CommentFilter;
 import com.example.backend_pj4.infrastructure.database.entities.CommentJpaEntity;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.JoinType;
 
 public final class CommentSpecification {
 
@@ -44,8 +45,15 @@ public final class CommentSpecification {
             }
 
             if (filter.q() != null && !filter.q().isBlank()) {
-                predicates.add(cb.like(cb.lower(root.get("content")),
-                        "%" + filter.q().toLowerCase() + "%"));
+                String term = "%" + filter.q().toLowerCase() + "%";
+                Predicate content = cb.like(cb.lower(root.get("content")), term);
+                Predicate author = cb.like(cb.lower(root.join("user", JoinType.LEFT).get("name")), term);
+                if (filter.movieId() != null && !filter.movieId().isBlank()) {
+                    predicates.add(cb.or(content, author));
+                } else {
+                    predicates.add(cb.or(content, author,
+                            cb.like(cb.lower(root.join("movie", JoinType.LEFT).get("title")), term)));
+                }
             }
 
             if (filter.userId() != null && !filter.userId().isBlank()) {

@@ -4,6 +4,8 @@ package com.example.backend_pj4.common.exceptions;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -80,6 +82,34 @@ public class GlobalExceptionHandler {
                 ErrorCode.ACCESS_DENIED.getMessage()
         );
         return ResponseEntity.status(ErrorCode.ACCESS_DENIED.getStatus()).body(body);
+    }
+
+    // Map only the active episode-number constraint. Other integrity failures are server errors.
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponseDto<Void>> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex) {
+        if (hasConstraint(ex, "uk_episode_movie_active_number")) {
+            ErrorCode errorCode = ErrorCode.EPISODE_NUMBER_ALREADY_EXISTS;
+            return ResponseEntity.status(errorCode.getStatus()).body(ApiResponseDto.error(
+                    errorCode.name().toLowerCase(), errorCode.getMessage()));
+        }
+
+        log.error("Data integrity violation:", ex);
+        ErrorCode errorCode = ErrorCode.INTERNAL_SERVER_ERROR;
+        return ResponseEntity.status(errorCode.getStatus()).body(ApiResponseDto.error(
+                errorCode.name().toLowerCase(), errorCode.getMessage()));
+    }
+
+    private static boolean hasConstraint(Throwable exception, String expectedName) {
+        Throwable current = exception;
+        while (current != null) {
+            if (current instanceof ConstraintViolationException violation
+                    && expectedName.equalsIgnoreCase(violation.getConstraintName())) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     // 🔹 RuntimeException (Các ngoại lệ runtime nghiệp vụ phát sinh)

@@ -41,6 +41,8 @@ public record MovieDetailResult(
         Set<VideoQuality> videoQualities,
         Set<AudioTrackType> audioTracks,
         BigDecimal rating,
+        Long ratingCount,
+        Long commentCount,
         Long viewCount,
         String rawFileKey,
         String masterPlaylistKey,
@@ -87,6 +89,6 @@ public record MovieDetailResult(
         this(id, slug, title, originalTitle, description, releaseYear, duration, director, List.of(), country, language,
                 trailerUrl, posterUrl, backdropUrl, movieType, totalEpisodes, status, visibility, isPremium, isFeatured,
                 ageRating, videoQualities, audioTracks,
-                rating, viewCount, rawFileKey, masterPlaylistKey, genres, episodes, createdByName, createdAt, updatedAt, false);
+                rating, 0L, 0L, viewCount, rawFileKey, masterPlaylistKey, genres, episodes, createdByName, createdAt, updatedAt, false);
     }
 }

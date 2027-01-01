@@ -56,6 +56,7 @@ public class MovieJpaEntity {
     @Column(name = "release_year", columnDefinition = "YEAR")
     private Integer releaseYear;
 
+    /** Canonical duration unit is seconds. */
     @Column(name = "duration")
     private Integer duration;
 

@@ -16,6 +16,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import com.example.backend_pj4.common.constants.enums.VideoVisibility;
+import com.example.backend_pj4.domain.model.MovieStatisticsSnapshot;
 import com.example.backend_pj4.infrastructure.database.entities.MovieJpaEntity;
 
 /**
@@ -25,6 +26,18 @@ import com.example.backend_pj4.infrastructure.database.entities.MovieJpaEntity;
  */
 public interface MovieJpaRepository
                 extends JpaRepository<MovieJpaEntity, String>, JpaSpecificationExecutor<MovieJpaEntity> {
+    @Query("SELECT new com.example.backend_pj4.domain.model.MovieStatisticsSnapshot("
+            + "COUNT(m), "
+            + "COALESCE(SUM(CASE WHEN m.status = :ready AND m.visibility = :publicVisibility THEN 1L ELSE 0L END), 0L), "
+            + "COALESCE(SUM(CASE WHEN m.status = :processing OR m.status = :failed THEN 1L ELSE 0L END), 0L), "
+            + "COALESCE(SUM(m.viewCount), 0L)) "
+            + "FROM MovieJpaEntity m WHERE m.deletedAt IS NULL")
+    MovieStatisticsSnapshot getAdminStatistics(
+            @Param("ready") VideoStatus ready,
+            @Param("publicVisibility") VideoVisibility publicVisibility,
+            @Param("processing") VideoStatus processing,
+            @Param("failed") VideoStatus failed);
+
     @Modifying
     @Query("update MovieJpaEntity m set m.viewCount = coalesce(m.viewCount, 0) + 1 where m.id = :id and m.deletedAt is null")
     int incrementViewCount(@Param("id") String id);
@@ -46,11 +59,11 @@ public interface MovieJpaRepository
         Optional<MovieJpaEntity> findByIdIncludingDeleted(@Param("id") String id);
 
         @Modifying
-        @Query(value = "UPDATE episode SET deleted_at = NOW() WHERE movie_id = :movieId AND deleted_at IS NULL", nativeQuery = true)
+        @Query(value = "UPDATE episode SET deleted_at = NOW(6), deleted_with_movie = TRUE WHERE movie_id = :movieId AND deleted_at IS NULL", nativeQuery = true)
         void softDeleteEpisodesByMovieId(@Param("movieId") String movieId);
 
         @Modifying
-        @Query(value = "UPDATE episode SET deleted_at = NULL WHERE movie_id = :movieId AND deleted_at IS NOT NULL", nativeQuery = true)
+        @Query(value = "UPDATE episode SET deleted_at = NULL, deleted_with_movie = FALSE WHERE movie_id = :movieId AND deleted_at IS NOT NULL AND deleted_with_movie = TRUE", nativeQuery = true)
         void restoreEpisodesByMovieId(@Param("movieId") String movieId);
 
         @Query("""

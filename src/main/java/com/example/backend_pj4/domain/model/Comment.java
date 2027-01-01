@@ -24,6 +24,9 @@ public class Comment {
      */
     private Integer likeCount; 
     private LocalDateTime deletedAt;
+    private String deletedByUserId;
+    private String deletionRootId;
+    private String moderationReason;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

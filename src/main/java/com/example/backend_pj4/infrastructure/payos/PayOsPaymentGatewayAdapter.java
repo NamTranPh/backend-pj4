@@ -188,7 +188,6 @@ public class PayOsPaymentGatewayAdapter implements PaymentGatewayPort {
         }
     }
 
-    // Kiểm tra biến môi trường .env tránh biến checksumKey bị null sẽ trôi xuống hàm dưới gây lỗi NullPointerException khó hiểu
     private void assertConfigured() {
         if (!StringUtils.hasText(properties.getClientId())
                 || !StringUtils.hasText(properties.getApiKey())
@@ -200,7 +199,6 @@ public class PayOsPaymentGatewayAdapter implements PaymentGatewayPort {
         }
     }
 
-    // Tạo chữ ký số
     private String hmacSha256(String key, String data) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

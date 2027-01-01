@@ -16,7 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Đếm số lần thử OTP bằng Redis. Key hết hạn đúng bằng TTL của OTP nên tự dọn rác,
- * không cần thêm cột trong database.
+ * không cần thêm trong database.
  */
 @Slf4j
 @Component
@@ -44,8 +44,6 @@ public class RedisOtpAttemptLimiter implements OtpAttemptLimiter {
                 redisTemplate.expire(key, otpProperties.getTtlMinutes(), TimeUnit.MINUTES);
             }
         } catch (Exception e) {
-            // Redis chết thì không chặn luồng nghiệp vụ: giới hạn số lần thử là lớp bảo vệ bổ sung,
-            // không phải điều kiện để đăng nhập hay xác thực OTP hoạt động.
             log.warn("Redis OTP attempt check failed for email={} type={}", email, type, e);
             return;
         }

@@ -74,7 +74,7 @@ public class CreatePaymentOrderService implements CreatePaymentOrderUseCase {
         // Bước 1: Lưu đơn PENDING vào DB (tự commit và giải phóng DB connection ngay lập tức)
         order = paymentOrderRepository.save(order);
 
-        String description = "Mua goi " + plan.getName();
+        String description = "Test đang ky goi " + plan.getName();
         if (description.length() > 25) {
             description = description.substring(0, 25);
         }

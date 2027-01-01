@@ -2,11 +2,9 @@
 
 > **Mục đích:** Tài liệu database - schema, index, relation, data flow
 
-**Cập nhật lần cuối:** 2026-12-24
+**Cập nhật lần cuối:** 2027-01-01
 **Database:** MySQL 8.0+  
 **Charset:** UTF-8
-
----
 
 ## QUY ĐỊNH
 
@@ -46,10 +44,15 @@
 | 23  | `movie_actor`       | Phân vai diễn viên trong phim       | ~50k                   |
 | 24  | `video_publication` | Bản nguồn và tiến độ xuất bản HLS   | Một dòng mỗi bản nguồn |
 | 25  | `playback_session`  | Tiến độ playback và lượt xem hợp lệ | Theo lượt phát         |
+| 26  | `playback_view`     | Lượt xem unique theo user/nội dung  | Theo user và nội dung  |
+
+`movie.view_count` và `episode.view_count` dùng semantics theo session đủ điều kiện: mỗi session tăng một lượt; session tập cũng tăng lượt của phim cha. V8 điều chỉnh bộ đếm đã có từ semantics unique-view sang session-based mà vẫn giữ phần lượt xem nền trước khi có `playback_session`. Vì cấu hình hiện tại tắt Flyway, với database hiện hữu cần xác nhận V3 và V7 đã được áp dụng; sau đó áp dụng `V8__align_view_counts_with_playback_sessions.sql` thủ công đúng một lần trước khi chạy phiên bản Backend mới. Không chạy V8 lặp lại vì migration điều chỉnh bộ đếm hiện tại.
 
 ---
 
-Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_tables.sql` tạo 24 bảng, `V2__playback_sessions.sql` thêm `playback_session` (25 bảng tổng cộng). `movie_genre` là bảng join JPA, không có entity riêng. Flyway hiện tắt (`spring.flyway.enabled=false`); runtime đang dựa vào JPA với `ddl-auto` lấy từ cấu hình. Khi bật Flyway cần dùng schema phù hợp và chuyển `ddl-auto` sang `validate`. `email_verification` không thuộc schema hiện tại trong migration hoặc entity; database cũ có thể còn bảng này vì `ddl-auto=update` không tự drop bảng.
+Entity JPA là nguồn cập nhật schema khi chạy với `ddl-auto=update`; Flyway đang tắt (`spring.flyway.enabled=false`). Các file ở `src/main/resources/db/migration/`, gồm V4 về unique số tập và V5 chuẩn hóa duration sang giây, là bản SQL tham khảo và không tự chạy. Hibernate thêm cột và index mới nhưng không tự xóa index cũ. `EpisodeIndexReconciler` trong infrastructure chỉ gỡ index số tập cũ sau khi xác nhận index mới đã có, khi `ddl-auto=update`. Database tạo mới từ entity chỉ có index mới. Môi trường dùng `ddl-auto=validate` cần quản lý schema trước khi khởi động. `movie_genre` là bảng join JPA, không có entity riêng.
+
+**Quy ước `duration`:** lưu và trao đổi qua API bằng số giây cho cả `movie` và `episode`. V5 nhân 60 các giá trị legacy còn phút ở hàng chưa có `master_playlist_key`; các hàng đã transcode có playlist giữ nguyên vì backend đã lưu giây. Do Flyway đang tắt, V5 cần được áp dụng thủ công một lần cho database hiện hữu trước khi triển khai phiên bản FE gửi giây.
 
 ## Chi tiết các bảng
 
@@ -127,7 +130,7 @@ Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_ta
 | 4   | original_title      | VARCHAR(255)                                                        | -                            | Tên gốc                           |
 | 5   | description         | TEXT                                                                | -                            | Mô tả                             |
 | 6   | release_year        | YEAR                                                                | -                            | Năm phát hành                     |
-| 7   | duration            | INT                                                                 | -                            | Thời lượng (phút)                 |
+| 7   | duration            | INT                                                                 | -                            | Thời lượng media (giây)           |
 | 8   | director            | VARCHAR(255)                                                        | -                            | Đạo diễn                          |
 | -   | movie_actor         | RELATION                                                            | Many-to-Many via movie_actor | Danh sách diễn viên & phân vai    |
 | 9   | country             | VARCHAR(100)                                                        | -                            | Quốc gia                          |
@@ -189,33 +192,35 @@ Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_ta
 
 ### 5. episode (Tập phim)
 
-| STT | Column              | Type                                                                | Constraint                    | Description             |
-| --- | ------------------- | ------------------------------------------------------------------- | ----------------------------- | ----------------------- |
-| 1   | id                  | UUID (String)                                                       | PRIMARY KEY                   | ID tập                  |
-| 2   | movie_id            | UUID (String)                                                       | FOREIGN KEY (movie), NOT NULL | ID phim (series)        |
-| 3   | episode_number      | INT                                                                 | NOT NULL                      | Số tập                  |
-| 4   | title               | VARCHAR(255)                                                        | -                             | Tên tập                 |
-| 5   | description         | TEXT                                                                | -                             | Mô tả tập               |
-| 6   | duration            | INT                                                                 | -                             | Thời lượng (phút)       |
-| 7   | status              | ENUM(DRAFT, PROCESSING, READY, PUBLISHED, FAILED, REJECTED, BANNED) | NOT NULL                      | Trạng thái video        |
-| 8   | raw_file_key        | VARCHAR(500)                                                        | -                             | Key file gốc trên MinIO |
-| 9   | master_playlist_key | VARCHAR(500)                                                        | -                             | Key HLS master playlist |
-| 10  | resolutions         | JSON                                                                | -                             | Danh sách resolution    |
-| 11  | thumbnail_url       | VARCHAR(500)                                                        | -                             | URL thumbnail           |
-| 12  | air_date            | DATE                                                                | -                             | Ngày phát hành          |
-| 13  | is_premium          | BOOLEAN                                                             | -                             | Tập premium             |
-| 14  | view_count          | BIGINT                                                              | -                             | Số lượt xem             |
-| 15  | deleted_at          | TIMESTAMP                                                           | -                             | Soft delete             |
-| 16  | created_at          | TIMESTAMP                                                           | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                |
-| 17  | updated_at          | TIMESTAMP                                                           | -                             | Ngày cập nhật           |
+| STT | Column                | Type                                                                | Constraint                    | Description             |
+| --- | --------------------- | ------------------------------------------------------------------- | ----------------------------- | ----------------------- |
+| 1   | id                    | UUID (String)                                                       | PRIMARY KEY                   | ID tập                  |
+| 2   | movie_id              | UUID (String)                                                       | FOREIGN KEY (movie), NOT NULL | ID phim (series)        |
+| 3   | episode_number        | INT                                                                 | NOT NULL                      | Số tập                  |
+| 4   | title                 | VARCHAR(255)                                                        | -                             | Tên tập                 |
+| 5   | description           | TEXT                                                                | -                             | Mô tả tập               |
+| 6   | duration              | INT                                                                 | -                             | Thời lượng tập (giây)   |
+| 7   | status                | ENUM(DRAFT, PROCESSING, READY, PUBLISHED, FAILED, REJECTED, BANNED) | NOT NULL                      | Trạng thái video        |
+| 8   | raw_file_key          | VARCHAR(500)                                                        | -                             | Key file gốc trên MinIO |
+| 9   | master_playlist_key   | VARCHAR(500)                                                        | -                             | Key HLS master playlist |
+| 10  | resolutions           | JSON                                                                | -                             | Danh sách resolution    |
+| 11  | thumbnail_url         | VARCHAR(500)                                                        | -                             | URL thumbnail           |
+| 12  | air_date              | DATE                                                                | -                             | Ngày phát hành          |
+| 13  | is_premium            | BOOLEAN                                                             | -                             | Tập premium             |
+| 14  | view_count            | BIGINT                                                              | -                             | Số lượt xem             |
+| 15  | deleted_at            | TIMESTAMP                                                           | -                             | Soft delete             |
+| 16  | deleted_with_movie    | BOOLEAN                                                             | NOT NULL, DEFAULT FALSE       | Tập bị xóa cùng phim    |
+| 17  | active_episode_number | INT (generated, nullable)                                           | -                             | Số tập nếu chưa xóa mềm |
+| 18  | created_at            | TIMESTAMP                                                           | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                |
+| 19  | updated_at            | TIMESTAMP                                                           | -                             | Ngày cập nhật           |
 
-**Soft delete:** `@Where(clause = "deleted_at IS NULL")`
+**Soft delete:** `@SQLRestriction("deleted_at IS NULL")`. Xóa phim đánh dấu các tập đang hoạt động bằng `deleted_with_movie=true`; khi khôi phục phim chỉ khôi phục các tập được đánh dấu này. Tập đã xóa riêng trước đó giữ nguyên trạng thái xóa.
 
 **Index:**
 
 - PRIMARY KEY: id
 - FOREIGN KEY: movie_id → movie(id)
-- UNIQUE: (movie_id, episode_number)
+- UNIQUE: (movie_id, active_episode_number); generated column là `NULL` khi `deleted_at` khác `NULL`, nên số tập đã xóa mềm có thể được dùng lại.
 - INDEX: idx_episode_episode_number, idx_episode_status, idx_episode_deleted_at
 
 ---
@@ -278,15 +283,19 @@ Migration MySQL nằm ở `src/main/resources/db/migration/`: `V1__create_all_ta
 | 8   | is_approved | BOOLEAN       | -                             | Đã duyệt                                   |
 | 9   | like_count  | INT           | -                             | Số lượt like (ảnh chụp lúc gộp)            |
 | 10  | deleted_at  | TIMESTAMP     | -                             | Soft delete                                |
-| 11  | created_at  | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                                   |
-| 12  | updated_at  | TIMESTAMP     | -                             | Ngày cập nhật                              |
+| 11  | deleted_by_user_id | UUID (String) | -                       | Người thực hiện xóa nhánh                  |
+| 12  | deletion_root_id  | UUID (String) | INDEX                   | Bình luận được người dùng chọn xóa         |
+| 13  | moderation_reason | TEXT          | -                       | Lý do admin trực tiếp ẩn bình luận         |
+| 14  | created_at  | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                                   |
+| 15  | updated_at  | TIMESTAMP     | -                             | Ngày cập nhật                              |
 
-**Soft delete:** `@Where(clause = "deleted_at IS NULL")`
+**Soft delete:** `@SQLRestriction("deleted_at IS NULL")` cho truy vấn thông thường. Truy vấn riêng của admin dùng SQL native để đọc bản ghi đã xóa; `deleted_by_user_id` và `deletion_root_id` cho biết người thực hiện và gốc nhánh xóa. Migration: `V20270101_01__comment_moderation_audit.sql`.
 
 **Index:**
 
 - PRIMARY KEY: id
 - INDEX: idx_comment_user_id, idx_comment_movie_id, idx_comment_episode_id, idx_comment_deleted_at, idx_comment_root_id
+- INDEX: idx_comment_deletion_root_id
 - INDEX GHÉP: idx_comment_movie_created (movie_id, created_at), idx_comment_movie_like (movie_id, like_count)
 
 Hai index ghép phục vụ đúng hai lựa chọn sắp xếp của `GET /api/v1/movies/{slug}/comments` (`createdAt` và `likeCount`). Chỉ có index riêng trên `movie_id` thì mệnh đề `WHERE` dùng được index nhưng `ORDER BY` vẫn phải filesort toàn bộ bình luận của phim rồi mới `LIMIT`.
@@ -475,21 +484,21 @@ Lý do có cột thứ hai: danh sách phân trang theo bình luận **gốc**, 
 
 ### 15. payment_refund (Phiếu hoàn tiền)
 
-| STT | Column                  | Type          | Constraint                                            | Description                                           |
-| --- | ----------------------- | ------------- | ----------------------------------------------------- | ----------------------------------------------------- |
-| 1   | id                      | UUID (String) | PRIMARY KEY                                           | ID phiếu hoàn tiền                                    |
-| 2   | payment_order_id        | UUID (String) | FOREIGN KEY (payment_order), NOT NULL                 | ID đơn thanh toán cần hoàn tiền                       |
-| 3   | user_id                 | UUID (String) | FOREIGN KEY (user), NOT NULL                          | ID người nhận tiền                                    |
-| 4   | amount                  | DECIMAL(10,2) | NOT NULL                                              | Số tiền hoàn trả (VNĐ)                                |
-| 5   | status                  | VARCHAR(32)   | NOT NULL                                              | REQUESTED, PROCESSING, COMPLETED, CANCELLED, REJECTED |
-| 6   | reason                  | TEXT          | NOT NULL                                              | Lý do yêu cầu hoàn tiền                               |
-| 7   | admin_note              | TEXT          | -                                                     | Ghi chú của Admin                                     |
-| 8   | refund_transaction_code | VARCHAR(100)  | -                                                     | Mã giao dịch chuyển khoản ngân hàng hoàn tiền         |
-| 9   | processed_by            | UUID (String) | -                                                     | Admin ID người duyệt / xử lý                          |
-| 10  | requested_at            | TIMESTAMP     | NOT NULL                                              | Thời điểm tạo yêu cầu                                 |
-| 11  | processed_at            | TIMESTAMP     | -                                                     | Thời điểm xử lý xong hoặc hủy                         |
-| 12  | created_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP                             | Ngày tạo                                              |
-| 13  | updated_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | Ngày cập nhật                                         |
+| STT | Column                  | Type          | Constraint                                            | Description                                   |
+| --- | ----------------------- | ------------- | ----------------------------------------------------- | --------------------------------------------- |
+| 1   | id                      | UUID (String) | PRIMARY KEY                                           | ID phiếu hoàn tiền                            |
+| 2   | payment_order_id        | UUID (String) | FOREIGN KEY (payment_order), NOT NULL                 | ID đơn thanh toán cần hoàn tiền               |
+| 3   | user_id                 | UUID (String) | FOREIGN KEY (user), NOT NULL                          | ID người nhận tiền                            |
+| 4   | amount                  | DECIMAL(10,2) | NOT NULL                                              | Số tiền hoàn trả (VNĐ)                        |
+| 5   | status                  | ENUM          | NOT NULL                                              | REQUESTED, COMPLETED, REJECTED                |
+| 6   | reason                  | TEXT          | NOT NULL                                              | Lý do yêu cầu hoàn tiền                       |
+| 7   | admin_note              | TEXT          | -                                                     | Ghi chú của Admin                             |
+| 8   | refund_transaction_code | VARCHAR(100)  | -                                                     | Mã giao dịch chuyển khoản ngân hàng hoàn tiền |
+| 9   | processed_by            | UUID (String) | -                                                     | Admin ID người duyệt / xử lý                  |
+| 10  | requested_at            | TIMESTAMP     | NOT NULL                                              | Thời điểm tạo yêu cầu                         |
+| 11  | processed_at            | TIMESTAMP     | -                                                     | Thời điểm xử lý xong hoặc hủy                 |
+| 12  | created_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP                             | Ngày tạo                                      |
+| 13  | updated_at              | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | Ngày cập nhật                                 |
 
 **Index:**
 
@@ -572,7 +581,7 @@ Lý do có cột thứ hai: danh sách phân trang theo bình luận **gốc**, 
 **Index:**
 
 - PRIMARY KEY: id
-- INDEX: idx_notification_user_id, idx_notification_type, idx_notification_created_at, idx_notification_deleted_at
+- INDEX: idx_notification_user_id, idx_notification_type, idx_notification_created_at, idx_notification_deleted_at, idx_notification_user_deleted_created (V10)
 
 ---
 
@@ -747,33 +756,55 @@ Index `idx_video_publication_queue (state, lease_until)` hỗ trợ lấy việc
 | counted_at        | DATETIME(6)  | NULL                     | Thời điểm session được tính lượt xem |
 
 Index: `idx_playback_counted_at (counted_at)` và `idx_playback_user_started (user_id, started_at)`.
-Session chỉ được tính một lần khi đạt ngưỡng xem; với series, lượt xem hợp lệ tăng cho cả tập và phim.
+Session chỉ được xét một lần khi đạt ngưỡng xem. Bảng này giữ lịch sử phiên, không còn là đơn vị cộng lượt trực tiếp: `playback_view` khử trùng theo user và nội dung.
 
 ---
 
+### 26. playback_view
+
+| Cột          | Kiểu         | Constraint              | Mô tả                            |
+| ------------ | ------------ | ----------------------- | -------------------------------- |
+| id           | VARCHAR(36)  | PRIMARY KEY             | ID lượt xem unique               |
+| user_id      | VARCHAR(255) | NOT NULL, FK → user(id) | Người xem                        |
+| content_type | VARCHAR(20)  | NOT NULL                | `MOVIE` hoặc `EPISODE`           |
+| content_id   | VARCHAR(255) | NOT NULL                | ID phim/phim bộ hoặc tập         |
+| viewed_at    | DATETIME(6)  | NOT NULL                | Thời điểm lần đầu đạt ngưỡng xem |
+
+UNIQUE: `(user_id, content_type, content_id)`; INDEX: `(content_type, viewed_at)`.
+
+Một user chỉ cộng một lượt cho một phim (kể cả phim bộ) trong toàn bộ thời gian; xem nhiều tập không cộng thêm lượt tổng cho phim bộ. Mỗi tập vẫn có lượt riêng, tối đa một lượt cho mỗi user/tập. V3 backfill các session cũ đã đạt ngưỡng và khử phần đếm lặp khỏi counter hiện có; khi Flyway tắt, `PlaybackViewDataSeeder` thực hiện backfill tương đương ở lần khởi động đầu tiên.
+
+---
+
+## Bổ sung schema hoàn tiền và lượt xem (2026-12-31)
+
+- `V6__refund_full_request_bank_details.sql` thêm `payment_refund.plan_name`, `bank_name`, `account_name`, `account_number`. Các cột nullable để giữ dữ liệu refund cũ; yêu cầu mới từ Client bắt buộc có bank fields theo validation API. `plan_name` của dữ liệu cũ được backfill từ `payment_order.plan_name`.
+- `V7__align_view_counts_with_qualified_sessions.sql` thêm index `(movie_id, counted_at)` cho `playback_session` và cộng các session tập đã đủ điều kiện trong quá khứ vào `movie.view_count`. Không reset bộ đếm lịch sử của phim lẻ.
+- Refund toàn phần: `payment_refund.amount = payment_order.price`; `payment_order.completed_at` là mốc bắt đầu cửa sổ 24 giờ. Bank details chỉ phục vụ xử lý hoàn tiền của Admin.
+
 ## Enums Summary
 
-| Enum                      | Values                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| UserRole                  | ADMIN, USER                                                                        |
-| AccountStatus             | ACTIVE, INACTIVE                                                                   |
-| GenreStatus               | ACTIVE, INACTIVE                                                                   |
-| MovieType                 | SINGLE, SERIES                                                                     |
-| VideoStatus               | DRAFT, PROCESSING, READY, PUBLISHED, FAILED, REJECTED, BANNED                      |
-| VideoVisibility           | PUBLIC, PRIVATE, MEMBERS_ONLY                                                      |
-| OtpType                   | REGISTRATION, PASSWORD_RESET                                                       |
-| UploadType                | AVATAR, POSTER, VIDEO                                                              |
-| MembershipPaymentStatus   | PENDING, PAID, FAILED, REFUNDED                                                    |
-| PaymentOrderStatus        | PENDING, COMPLETED, FAILED, CANCELLED, REFUNDED                                    |
-| RefundStatus              | REQUESTED, PROCESSING, COMPLETED, CANCELLED, REJECTED                              |
-| PaymentGateway            | VNPAY, MOMO, PAYOS                                                                 |
-| PaymentStatus             | PENDING, COMPLETED, FAILED, REFUNDED                                               |
-| SortOrder                 | asc, desc                                                                          |
-| NotificationType          | NEW_REPORT, REPORT_RESOLVED, NEW_EPISODE, MEMBERSHIP_EXPIRY, COMMENT_REPLY, SYSTEM |
-| NotificationReferenceType | REPORT, MOVIE, EPISODE, COMMENT, MEMBERSHIP                                        |
-| ReportTargetType          | COMMENT, MOVIE, USER                                                               |
-| ReportReason              | SPAM, INAPPROPRIATE, COPYRIGHT, BROKEN_CONTENT, OTHER                              |
-| ReportStatus              | PENDING, REVIEWING, RESOLVED, REJECTED                                             |
+| Enum                      | Values                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| UserRole                  | ADMIN, USER                                                                                                                     |
+| AccountStatus             | ACTIVE, INACTIVE                                                                                                                |
+| GenreStatus               | ACTIVE, INACTIVE                                                                                                                |
+| MovieType                 | SINGLE, SERIES                                                                                                                  |
+| VideoStatus               | DRAFT, PROCESSING, READY, PUBLISHED, FAILED, REJECTED, BANNED                                                                   |
+| VideoVisibility           | PUBLIC, PRIVATE, MEMBERS_ONLY                                                                                                   |
+| OtpType                   | REGISTRATION, PASSWORD_RESET                                                                                                    |
+| UploadType                | AVATAR, POSTER, VIDEO                                                                                                           |
+| MembershipPaymentStatus   | PENDING, PAID, FAILED, REFUNDED                                                                                                 |
+| PaymentOrderStatus        | PENDING, COMPLETED, FAILED, CANCELLED, REFUNDED                                                                                 |
+| RefundStatus              | REQUESTED, COMPLETED, REJECTED                                                                                                  |
+| PaymentGateway            | VNPAY, MOMO, PAYOS                                                                                                              |
+| PaymentStatus             | PENDING, COMPLETED, FAILED, REFUNDED                                                                                            |
+| SortOrder                 | asc, desc                                                                                                                       |
+| NotificationType          | NEW_REPORT, REPORT_RESOLVED, NEW_EPISODE, MEMBERSHIP_EXPIRY, COMMENT_REPLY, SYSTEM, NEW_REFUND_REQUEST, VIDEO_PROCESSING_FAILED |
+| NotificationReferenceType | REPORT, MOVIE, EPISODE, COMMENT, MEMBERSHIP, PAYMENT_REFUND                                                                     |
+| ReportTargetType          | COMMENT, MOVIE, USER                                                                                                            |
+| ReportReason              | SPAM, INAPPROPRIATE, COPYRIGHT, BROKEN_CONTENT, OTHER                                                                           |
+| ReportStatus              | PENDING, REVIEWING, RESOLVED, REJECTED                                                                                          |
 
 ---
 
@@ -806,6 +837,25 @@ Outbox Event (event publishing)
 ---
 
 ## Cập nhật lịch sử
+
+### 2027-01-01 — V9: rút gọn trạng thái refund
+
+`V9__simplify_refund_statuses.sql` chuyển dữ liệu `PROCESSING` thành `REQUESTED`, `CANCELLED` thành `REJECTED`, sau đó giới hạn status database còn `REQUESTED`, `COMPLETED`, `REJECTED`.
+
+### 2026-12-14 - MVP backend
+
+Migration `V2__playback_sessions.sql` bổ sung bảng playback session để ghi tiến độ đủ điều kiện và thời điểm đạt ngưỡng xem. Migration `V3__unique_playback_views.sql` bổ sung bảng `playback_view`, unique theo `(user_id, content_type, content_id)`: phim lẻ tối đa một lượt/user/phim; series tối đa một lượt tổng/user/bộ và một lượt/user/tập. Với series, đạt ngưỡng ở tập đầu tiên tạo lượt cho bộ và tập đó; tập khác chỉ tạo lượt cho tập tương ứng. V3 backfill các session đã tính và khử phần đếm lặp trong `view_count`, giữ lại phần baseline không đến từ playback session.
+
+### 2026-11-10 - v3.3
+
+- **Tạo mới bảng `payment_refund` (Chuẩn 3NF):** Tách biệt vòng đời hoàn tiền khỏi bảng `payment_order`, hỗ trợ 1 đơn có nhiều phiếu hoàn tiền hoặc hoàn từng phần (`amount`, `status`, `reason`, `admin_note`, `refund_transaction_code`, `processed_by`, `requested_at`, `processed_at`).
+- **Cập nhật bảng `payment_order`:**
+  - Bổ sung giá trị `REFUNDED` vào enum `PaymentOrderStatus` (`PENDING, COMPLETED, FAILED, CANCELLED, REFUNDED`).
+  - Thêm column `refunded_at` (TIMESTAMP, nullable) lưu thời điểm hoàn tiền.
+  - Thêm column `refund_amount` (DECIMAL(10,2), DEFAULT 0.00) lưu tổng số tiền đã hoàn.
+  - **Giữ nguyên `completed_at`** làm bằng chứng lịch sử thanh toán thành công ban đầu.
+- **Thêm enum `RefundStatus`:** `REQUESTED, PROCESSING, COMPLETED, CANCELLED, REJECTED`.
+- **Tổng: 23 → 24 bảng.**
 
 ### 2026-10-14 - v3.6 - Comment lồng nhau + Rating 1–5 sao
 
@@ -895,17 +945,6 @@ ALTER TABLE refresh_token
 
 Quan hệ giữa hai cột định danh: một `session_id` có nhiều `token_id` theo thời gian (rotation sinh `token_id` mới mỗi 15 phút, thu hồi cái cũ), còn `session_id` giữ nguyên từ lúc login tới lúc logout.
 
-### 2026-11-10 - v3.3
-
-- **Tạo mới bảng `payment_refund` (Chuẩn 3NF):** Tách biệt vòng đời hoàn tiền khỏi bảng `payment_order`, hỗ trợ 1 đơn có nhiều phiếu hoàn tiền hoặc hoàn từng phần (`amount`, `status`, `reason`, `admin_note`, `refund_transaction_code`, `processed_by`, `requested_at`, `processed_at`).
-- **Cập nhật bảng `payment_order`:**
-  - Bổ sung giá trị `REFUNDED` vào enum `PaymentOrderStatus` (`PENDING, COMPLETED, FAILED, CANCELLED, REFUNDED`).
-  - Thêm column `refunded_at` (TIMESTAMP, nullable) lưu thời điểm hoàn tiền.
-  - Thêm column `refund_amount` (DECIMAL(10,2), DEFAULT 0.00) lưu tổng số tiền đã hoàn.
-  - **Giữ nguyên `completed_at`** làm bằng chứng lịch sử thanh toán thành công ban đầu.
-- **Thêm enum `RefundStatus`:** `REQUESTED, PROCESSING, COMPLETED, CANCELLED, REJECTED`.
-- **Tổng: 23 → 24 bảng.**
-
 ### 2026-09-07 - v3.2
 
 - **Không có thay đổi schema.** Ghi chú lại thay đổi ngữ nghĩa của 3 column đã tồn tại trong bảng `user`:
@@ -955,7 +994,3 @@ Quan hệ giữa hai cột định danh: một `session_id` có nhiều `token_i
 ### 2026-07-21 - v1.0 (Initial)
 
 - Created database.md with 14 tables
-
-# Cập nhật MVP 2026-12-14
-
-Migration `V2__playback_sessions.sql` bổ sung bảng playback session để ghi tiến độ đủ điều kiện, thời điểm tính view và khóa chống đếm trùng. Lượt xem phim lẻ tăng theo session hợp lệ; lượt xem series tăng khi một tập đạt ngưỡng, đồng thời tăng `episode.view_count` và `movie.view_count`. Job membership chỉ cập nhật `membership.is_active` khi `end_date` trước ngày hiện tại, không đổi schema membership.

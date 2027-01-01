@@ -18,8 +18,10 @@ public interface CommentRepository {
     /** Danh sách bình luận — gốc cho màn công khai, phẳng cho màn admin, tuỳ {@link CommentFilter}. */
     PageResult<Comment> find(CommentFilter filter, PageQuery query);
 
+    PageResult<Comment> findDeletedForAdmin(String movieId, String search, PageQuery query);
+
     /**
-     * Toàn bộ con cháu (mọi cấp) của các luồng gốc đã cho.
+     * Các bình luận gốc và toàn bộ con cháu (mọi cấp) của các luồng đã cho.
      *
      * <p>Đây là <b>ngoại lệ của AGENTS.md §28.1</b> — xem bảng ngoại lệ ở mục đó. Nó không phải
      * danh sách cho client xem mà là bước nạp hàng loạt của chính {@link #find} ngay phía trên:
@@ -33,7 +35,7 @@ public interface CommentRepository {
     List<Comment> findByRootIds(Collection<String> rootIds);
 
     /** Xoá mềm hàng loạt — dùng khi xoá một bình luận kéo theo cả nhánh con của nó. */
-    void softDeleteByIds(Collection<String> ids);
+    void softDeleteByIds(Collection<String> ids, String deletedByUserId, String deletionRootId);
 
     /**
      * Cộng trực tiếp vào cột {@code like_count}.

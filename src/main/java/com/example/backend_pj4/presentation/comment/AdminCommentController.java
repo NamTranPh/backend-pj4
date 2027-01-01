@@ -38,7 +38,7 @@ public class AdminCommentController {
         this.setCommentApprovalUseCase = setCommentApprovalUseCase;
     }
 
-    @Operation(summary = "Danh sách bình luận để kiểm duyệt — phẳng, gồm cả bình luận đang bị ẩn. "
+    @Operation(summary = "Danh sách bình luận để kiểm duyệt — phẳng; deleted=true xem các bình luận đã xóa. "
             + "Quyền truy cập: ADMIN.")
     @GetMapping
     public PageResult<AdminCommentResult> list(@ParameterObject @ModelAttribute RequestAdminCommentDto query) {
@@ -46,18 +46,19 @@ public class AdminCommentController {
                 query.getMovieId(),
                 query.getIsApproved(),
                 query.search(),
+                Boolean.TRUE.equals(query.getDeleted()),
                 PageableFactory.create(query,
                         ListCommentsAdminQuery.SORTABLE, ListCommentsAdminQuery.DEFAULT_SORT));
     }
 
-    @Operation(summary = "Ẩn hoặc hiện lại một bình luận. Ẩn một bình luận là ẩn luôn cả nhánh "
+    @Operation(summary = "Ẩn hoặc hiện lại một bình luận; khi ẩn phải gửi lý do. Ẩn một bình luận là ẩn luôn cả nhánh "
             + "trả lời bên dưới nó. Quyền truy cập: ADMIN.")
     @PatchMapping("/{commentId}/approval")
     public ResponseEntity<Void> setApproval(
             @PathVariable String commentId,
             @Valid @RequestBody SetCommentApprovalRequest request
     ) {
-        setCommentApprovalUseCase.execute(commentId, request.isApproved());
+        setCommentApprovalUseCase.execute(commentId, request.isApproved(), request.reason());
         return ResponseEntity.ok().build();
     }
 }

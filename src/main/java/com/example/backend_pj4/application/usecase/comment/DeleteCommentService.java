@@ -47,17 +47,16 @@ public class DeleteCommentService implements DeleteCommentUseCase {
 
     @Override
     @Transactional
-    public void execute(String commentId, String userId, boolean isAdmin) {
+    public void execute(String commentId, String userId) {
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new CustomException(ErrorCode.COMMENT_NOT_FOUND));
 
-        // Kiểm tra ở use case chứ không chỉ dựa vào route: endpoint xoá nằm chung cho cả người
-        // thường lẫn admin, chỉ nó biết bình luận này của ai (AGENTS.md §17).
-        if (!isAdmin && !Objects.equals(comment.getUserId(), userId)) {
+        // Kiểm tra quyền sở hữu comment
+        if (!Objects.equals(comment.getUserId(), userId)) {
             throw new CustomException(ErrorCode.COMMENT_NOT_OWNED);
         }
 
-        commentRepository.softDeleteByIds(collectSubtreeIds(comment));
+        commentRepository.softDeleteByIds(collectSubtreeIds(comment), userId, comment.getId());
         commentListCache.bumpVersion(comment.getMovieId());
     }
 

@@ -40,6 +40,11 @@ public class JpaPaymentOrderRepositoryAdapter implements PaymentOrderRepository 
     }
 
     @Override
+    public Optional<PaymentOrder> findByIdForUpdate(String id) {
+        return jpaRepository.findByIdForUpdate(id).map(mapper::toDomain);
+    }
+
+    @Override
     public Optional<PaymentOrder> findByTransactionCode(String transactionCode) {
         return jpaRepository.findByTransactionCode(transactionCode).map(mapper::toDomain);
     }

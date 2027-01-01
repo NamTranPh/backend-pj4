@@ -59,25 +59,39 @@ public class PaymentReconcileJob {
             log.info("Reconcile: scanning {} pending PayOS orders", pendingOrders.size());
 
             int completed = 0;
-            int expired = 0;
             int cancelled = 0;
             int failed = 0;
             int errors = 0;
 
             for (PaymentOrder order : pendingOrders) {
                 try {
-                    boolean isExpired = isPaymentLinkExpired(order);
-                    if (isExpired) {
-                        cancelAndExpire(order);
-                        expired++;
-                        continue;
-                    }
-
                     if (order.getGatewayTransactionId() == null) {
                         continue;
                     }
 
                     PaymentStatusResult status = paymentGatewayPort.getPaymentStatus(order.getGatewayTransactionId());
+
+                    if (status.orderCode() != parseOrderCode(order)) {
+                        log.warn("Reconcile: PayOS orderCode mismatch for orderId={}", order.getId());
+                        errors++;
+                        continue;
+                    }
+
+                    if ("PAID".equals(status.status())) {
+                        settlementService.completePayment(order, order.getGatewayTransactionId(), status.amount());
+                        completed++;
+                        continue;
+                    }
+
+                    if (isPaymentLinkExpired(order) && "PENDING".equals(status.status())) {
+                        paymentGatewayPort.cancelPaymentLink(order.getGatewayTransactionId());
+                        status = paymentGatewayPort.getPaymentStatus(order.getGatewayTransactionId());
+                        if (status.orderCode() != parseOrderCode(order)) {
+                            log.warn("Reconcile: PayOS orderCode mismatch after cancel for orderId={}", order.getId());
+                            errors++;
+                            continue;
+                        }
+                    }
 
                     // Kiểm tra giá trị từ PayOs trả về
                     switch (status.status()) {
@@ -97,7 +111,7 @@ public class PaymentReconcileJob {
                             settlementService.failPayment(order, "Thanh toán thất bại theo trạng thái từ cổng PayOS");
                             failed++;
                         }
-                        default -> { /* still PENDING, skip */ }
+                        default -> { /* still PENDING */ }
                     }
                 } catch (Exception e) {
                     log.warn("Reconcile: error processing orderId={}", order.getId(), e);
@@ -105,8 +119,8 @@ public class PaymentReconcileJob {
                 }
             }
 
-            log.info("Reconcile done: scanned={} completed={} expired={} cancelled={} failed={} errors={}",
-                    pendingOrders.size(), completed, expired, cancelled, failed, errors);
+            log.info("Reconcile done: scanned={} completed={} cancelled={} failed={} errors={}",
+                    pendingOrders.size(), completed, cancelled, failed, errors);
         } finally {
             running.set(false);
         }
@@ -120,14 +134,11 @@ public class PaymentReconcileJob {
         return LocalDateTime.now().isAfter(expiryTime);
     }
 
-    private void cancelAndExpire(PaymentOrder order) {
-        if (order.getGatewayTransactionId() != null) {
-            try {
-                paymentGatewayPort.cancelPaymentLink(order.getGatewayTransactionId());
-            } catch (Exception e) {
-                log.warn("Reconcile: cancel link failed for orderId={}", order.getId(), e);
-            }
+    private long parseOrderCode(PaymentOrder order) {
+        try {
+            return Long.parseLong(order.getTransactionCode());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("Invalid PayOS transaction code for orderId=" + order.getId(), e);
         }
-        settlementService.cancelPayment(order, "Đơn thanh toán đã hết thời gian chờ xử lý");
     }
 }

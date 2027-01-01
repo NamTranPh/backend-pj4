@@ -14,16 +14,23 @@ import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.Genre;
 import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.MovieRepository;
+import com.example.backend_pj4.domain.repository.CommentRepository;
+import com.example.backend_pj4.domain.repository.RatingRepository;
 
 @Service
 public class GetRelatedMoviesQueryHandler implements GetRelatedMoviesQuery {
 
     private final MovieRepository movieRepository;
     private final MovieResultMapper movieResultMapper;
+    private final CommentRepository commentRepository;
+    private final RatingRepository ratingRepository;
 
-    public GetRelatedMoviesQueryHandler(MovieRepository movieRepository, MovieResultMapper movieResultMapper) {
+    public GetRelatedMoviesQueryHandler(MovieRepository movieRepository, MovieResultMapper movieResultMapper,
+                                        CommentRepository commentRepository, RatingRepository ratingRepository) {
         this.movieRepository = movieRepository;
         this.movieResultMapper = movieResultMapper;
+        this.commentRepository = commentRepository;
+        this.ratingRepository = ratingRepository;
     }
 
     @Override
@@ -38,6 +45,11 @@ public class GetRelatedMoviesQueryHandler implements GetRelatedMoviesQuery {
                 : Collections.emptyList();
 
         List<Movie> related = movieRepository.findRelatedMovies(movie.getId(), genreIds, safeLimit);
-        return related.stream().map(movieResultMapper::toResult).toList();
+        if (related.isEmpty()) return List.of();
+        List<String> ids = related.stream().map(Movie::getId).toList();
+        var ratingCounts = ratingRepository.countByMovieIds(ids);
+        var commentCounts = commentRepository.countByMovieIds(ids);
+        return related.stream().map(item -> movieResultMapper.toResult(item,
+                ratingCounts.getOrDefault(item.getId(), 0L), commentCounts.getOrDefault(item.getId(), 0L))).toList();
     }
 }

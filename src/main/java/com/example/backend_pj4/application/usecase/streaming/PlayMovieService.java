@@ -12,14 +12,12 @@ import com.example.backend_pj4.common.constants.enums.VideoStatus;
 import com.example.backend_pj4.common.exceptions.CustomException;
 import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.HistoryWatchingRepository;
-import com.example.backend_pj4.domain.repository.MembershipRepository;
 import com.example.backend_pj4.domain.repository.MovieRepository;
 
 @Service
 public class PlayMovieService implements PlayMovieUseCase {
 
     private final MovieRepository movieRepository;
-    private final MembershipRepository membershipRepository;
     private final HistoryWatchingRepository historyWatchingRepository;
     private final PlaybackTokenService playbackTokenService;
     private final com.example.backend_pj4.application.service.PlaybackAccessPolicy access;
@@ -27,14 +25,12 @@ public class PlayMovieService implements PlayMovieUseCase {
 
     public PlayMovieService(
             MovieRepository movieRepository,
-            MembershipRepository membershipRepository,
             HistoryWatchingRepository historyWatchingRepository,
             PlaybackTokenService playbackTokenService,
             com.example.backend_pj4.application.service.PlaybackAccessPolicy access,
             TrackPlaybackService tracking
     ) {
         this.movieRepository = movieRepository;
-        this.membershipRepository = membershipRepository;
         this.historyWatchingRepository = historyWatchingRepository;
         this.playbackTokenService = playbackTokenService;
         this.access = access;

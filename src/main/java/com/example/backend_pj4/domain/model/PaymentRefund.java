@@ -14,7 +14,13 @@ public class PaymentRefund {
     private String id;
     private String paymentOrderId;
     private String userId;
+    private String userName;
+    private String userAvatarUrl;
     private BigDecimal amount;
+    private String planName;
+    private String bankName;
+    private String accountName;
+    private String accountNumber;
     private RefundStatus status;
     private String reason;
     private String adminNote;

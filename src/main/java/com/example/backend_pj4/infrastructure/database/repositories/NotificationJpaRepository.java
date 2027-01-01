@@ -16,15 +16,24 @@ public interface NotificationJpaRepository extends JpaRepository<NotificationJpa
             + "AND (:search IS NULL OR :search = '' "
             + "     OR LOWER(n.title) LIKE LOWER(CONCAT('%', :search, '%')) "
             + "     OR LOWER(n.content) LIKE LOWER(CONCAT('%', :search, '%'))) "
-            + "AND (:isRead IS NULL OR n.isRead = :isRead)")
+            + "AND n.deletedAt IS NULL AND (:isRead IS NULL OR n.isRead = :isRead)")
     Page<NotificationJpaEntity> search(@Param("userId") String userId,
                                        @Param("search") String search,
                                        @Param("isRead") Boolean isRead,
                                        Pageable pageable);
 
-    long countByUser_IdAndIsReadFalse(String userId);
+    long countByUser_IdAndIsReadFalseAndDeletedAtIsNull(String userId);
 
     @Modifying
-    @Query("UPDATE NotificationJpaEntity n SET n.isRead = true, n.readAt = CURRENT_TIMESTAMP WHERE n.id = :id")
-    void markAsRead(String id);
+    @Query("UPDATE NotificationJpaEntity n SET n.isRead = :isRead, n.readAt = CASE WHEN :isRead = true THEN CURRENT_TIMESTAMP ELSE NULL END WHERE n.id = :id AND n.user.id = :userId AND n.deletedAt IS NULL")
+    void setReadState(@Param("id") String id, @Param("userId") String userId,
+                      @Param("isRead") boolean isRead);
+
+    @Modifying
+    @Query("UPDATE NotificationJpaEntity n SET n.isRead = true, n.readAt = CURRENT_TIMESTAMP WHERE n.user.id = :userId AND n.isRead = false AND n.deletedAt IS NULL")
+    void markAllAsRead(@Param("userId") String userId);
+
+    @Modifying
+    @Query("UPDATE NotificationJpaEntity n SET n.deletedAt = CURRENT_TIMESTAMP WHERE n.id = :id AND n.user.id = :userId AND n.deletedAt IS NULL")
+    void softDelete(@Param("id") String id, @Param("userId") String userId);
 }

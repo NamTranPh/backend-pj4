@@ -1,6 +1,8 @@
 package com.example.backend_pj4.infrastructure.database.adapters;
 
 import java.util.Optional;
+import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Repository;
 
@@ -34,6 +36,16 @@ public class JpaMembershipPlanRepositoryAdapter implements MembershipPlanReposit
     public Optional<MembershipPlan> findById(String planId) {
         return membershipPlanJpaRepository.findById(planId)
                 .map(membershipPlanPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public List<MembershipPlan> findByIds(Set<String> planIds) {
+        if (planIds.isEmpty()) {
+            return List.of();
+        }
+        return membershipPlanJpaRepository.findAllById(planIds).stream()
+                .map(membershipPlanPersistenceMapper::toDomain)
+                .toList();
     }
 
     @Override

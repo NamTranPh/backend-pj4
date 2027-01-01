@@ -8,6 +8,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.backend_pj4.common.constants.enums.VideoStatus;
+import com.example.backend_pj4.common.constants.enums.NotificationType;
+import com.example.backend_pj4.common.constants.enums.NotificationReferenceType;
+import com.example.backend_pj4.application.port.in.notification.NotifyAdminsUseCase;
 import com.example.backend_pj4.domain.model.Episode;
 import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.EpisodeRepository;
@@ -21,10 +24,13 @@ public class VideoProcessingRecoveryJob {
 
     private final MovieRepository movieRepository;
     private final EpisodeRepository episodeRepository;
+    private final NotifyAdminsUseCase notifyAdmins;
 
-    public VideoProcessingRecoveryJob(MovieRepository movieRepository, EpisodeRepository episodeRepository) {
+    public VideoProcessingRecoveryJob(MovieRepository movieRepository, EpisodeRepository episodeRepository,
+                                      NotifyAdminsUseCase notifyAdmins) {
         this.movieRepository = movieRepository;
         this.episodeRepository = episodeRepository;
+        this.notifyAdmins = notifyAdmins;
     }
 
     /**
@@ -42,7 +48,11 @@ public class VideoProcessingRecoveryJob {
         if (!stuckMovies.isEmpty()) {
             log.warn("Found {} stuck PROCESSING movies older than 45m, marking as FAILED", stuckMovies.size());
             for (Movie movie : stuckMovies) {
-                movieRepository.save(movie.toBuilder().status(VideoStatus.FAILED).build());
+                var current = movieRepository.lockById(movie.getId());
+                if (current.isEmpty() || current.get().getStatus() != VideoStatus.PROCESSING) continue;
+                movieRepository.save(current.get().toBuilder().status(VideoStatus.FAILED).build());
+                notifyAdmins.execute(NotificationType.VIDEO_PROCESSING_FAILED, "Phim xử lý thất bại",
+                        "Quá thời gian xử lý; kiểm tra và thử lại.", NotificationReferenceType.MOVIE, movie.getId());
                 log.info("Recovered stuck movie: id={}, title={}", movie.getId(), movie.getTitle());
             }
         }
@@ -51,7 +61,11 @@ public class VideoProcessingRecoveryJob {
         if (!stuckEpisodes.isEmpty()) {
             log.warn("Found {} stuck PROCESSING episodes older than 45m, marking as FAILED", stuckEpisodes.size());
             for (Episode episode : stuckEpisodes) {
-                episodeRepository.save(episode.toBuilder().status(VideoStatus.FAILED).build());
+                var current = episodeRepository.lockById(episode.getId());
+                if (current.isEmpty() || current.get().getStatus() != VideoStatus.PROCESSING) continue;
+                episodeRepository.save(current.get().toBuilder().status(VideoStatus.FAILED).build());
+                notifyAdmins.execute(NotificationType.VIDEO_PROCESSING_FAILED, "Tập phim xử lý thất bại",
+                        "Quá thời gian xử lý; kiểm tra và thử lại.", NotificationReferenceType.EPISODE, episode.getId());
                 log.info("Recovered stuck episode: id={}, title={}, epNumber={}",
                         episode.getId(), episode.getTitle(), episode.getEpisodeNumber());
             }

@@ -54,7 +54,7 @@ class CommentControllerVisibilityTest {
 
         when(listCommentsQuery.execute(any(), any(), any(PageQuery.class), any()))
                 .thenReturn(new PageResult<>(List.of(), 0, 1, 15, 0));
-        when(listCommentsAdminQuery.execute(any(), any(), any(), any(PageQuery.class)))
+        when(listCommentsAdminQuery.execute(any(), any(), any(), eq(false), any(PageQuery.class)))
                 .thenReturn(new PageResult<>(List.of(), 0, 1, 15, 0));
     }
 
@@ -104,7 +104,7 @@ class CommentControllerVisibilityTest {
         // đích của màn kiểm duyệt.
         adminController.list(adminQuery(null, null, null));
 
-        verify(listCommentsAdminQuery).execute(isNull(), isNull(), isNull(), any(PageQuery.class));
+        verify(listCommentsAdminQuery).execute(isNull(), isNull(), isNull(), eq(false), any(PageQuery.class));
     }
 
     @Test
@@ -112,6 +112,6 @@ class CommentControllerVisibilityTest {
         adminController.list(adminQuery("mov_1", Boolean.FALSE, "tu khoa"));
 
         verify(listCommentsAdminQuery).execute(
-                eq("mov_1"), eq(Boolean.FALSE), eq("tu khoa"), any(PageQuery.class));
+                eq("mov_1"), eq(Boolean.FALSE), eq("tu khoa"), eq(false), any(PageQuery.class));
     }
 }
