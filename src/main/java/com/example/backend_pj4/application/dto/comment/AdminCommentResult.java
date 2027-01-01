@@ -9,11 +9,18 @@ public record AdminCommentResult(
         String id,
         String content,
         String movieId,
+        String movieTitle,
         String episodeId,
+        String episodeTitle,
         String parentId,
         CommentAuthorResult author,
         boolean isApproved,
         long likeCount,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        LocalDateTime deletedAt,
+        String deletedByUserId,
+        String deletedByName,
+        String deletionRootId,
+        String moderationReason
 ) {
 }

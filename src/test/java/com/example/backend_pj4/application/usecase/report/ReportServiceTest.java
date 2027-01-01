@@ -11,6 +11,7 @@ import java.time.*;
 import java.util.Optional;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import com.example.backend_pj4.application.service.StorageUrlResolver;
 
 class ReportServiceTest {
     final ReportRepository reports = mock(ReportRepository.class);
@@ -18,7 +19,8 @@ class ReportServiceTest {
     final MovieRepository movies = mock(MovieRepository.class);
     final CommentRepository comments = mock(CommentRepository.class);
     final Clock clock = Clock.fixed(Instant.parse("2026-12-13T00:00:00Z"), ZoneOffset.UTC);
-    final CreateReportService create = new CreateReportService(reports, users, movies, comments, new ReportResultMapper(), clock,
+    final ReportResultMapper reportMapper = new ReportResultMapper(mock(StorageUrlResolver.class));
+    final CreateReportService create = new CreateReportService(reports, users, movies, comments, reportMapper, clock,
             mock(com.example.backend_pj4.application.port.in.notification.NotifyAdminsUseCase.class));
 
     void actor() {
@@ -50,7 +52,7 @@ class ReportServiceTest {
         verify(reports, never()).save(any());
     }
     @Test void terminalReportCannotBeResolvedAgainAndNonAdminCannotResolve() {
-        var resolve = new ResolveReportService(reports, users, new ReportResultMapper(), clock);
+        var resolve = new ResolveReportService(reports, users, reportMapper, clock);
         when(users.findById("a")).thenReturn(Optional.of(User.builder().id("a").role(UserRole.ADMIN).build()));
         when(reports.findByIdForUpdate("r")).thenReturn(Optional.of(Report.builder().id("r").status(ReportStatus.RESOLVED).build()));
         assertThatThrownBy(() -> resolve.execute(new ResolveReportCommand("a", "r", ReportStatus.REJECTED, null)))

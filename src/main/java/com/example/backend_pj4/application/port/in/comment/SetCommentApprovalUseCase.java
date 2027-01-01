@@ -7,5 +7,5 @@ public interface SetCommentApprovalUseCase {
      * <p>Ẩn một nút là ẩn <b>cả nhánh con</b> của nó: truy vấn gốc và truy vấn con cháu đều lọc
      * {@code isApproved = true}, nên con của một nút bị ẩn không còn đường nào hiện ra.
      */
-    void execute(String commentId, boolean approved);
+    void execute(String commentId, boolean approved, String reason);
 }

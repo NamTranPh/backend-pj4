@@ -869,11 +869,13 @@ Report list dùng `PageResult<ReportResult>`.
 }
 ```
 
-**MovieDetailResult DTO** (extends MovieResult):
+**MovieDetailResult DTO** (các trường phim tương ứng `MovieResult`, kèm thông tin chi tiết):
 
 ```json
 {
   "...MovieResult fields",
+  "ratingCount": "number — số đánh giá hiện còn",
+  "commentCount": "number — số bình luận được hiển thị, chưa xóa mềm (gồm bình luận theo tập)",
   "rawFileKey": "string",
   "masterPlaylistKey": "string",
   "episodes": ["EpisodeResult"],
@@ -1510,11 +1512,11 @@ Bình luận **lồng nhau không giới hạn cấp**: một bình luận trả
 | 1   | Cây bình luận     | GET    | `/api/v1/movies/{movieSlug}/comments?episodeId=&page=1&limit=15&sortBy=&sortDir=` | Public             | episodeId?, phân trang         | CommentList + pagination      | Gọi kèm token thì có thêm cờ `isLiked`     |
 | 2   | Đăng bình luận    | POST   | `/api/v1/movies/{movieSlug}/comments`                                             | User               | content, episodeId?, parentId? | CommentDetail                 | 201                                        |
 | 3   | Sửa bình luận     | PATCH  | `/api/v1/comments/{commentId}`                                                    | Chủ sở hữu         | content                        | CommentDetail                 | Người khác sửa → 403 `comment_not_owned`   |
-| 4   | Xoá bình luận     | DELETE | `/api/v1/comments/{commentId}`                                                    | Chủ sở hữu / Admin | -                              | -                             | Xoá kéo theo **cả nhánh trả lời bên dưới** |
+| 4   | Xoá bình luận     | DELETE | `/api/v1/comments/{commentId}`                                                    | Chủ sở hữu         | -                              | -                             | Xoá mềm **cả nhánh trả lời bên dưới**      |
 | 5   | Thích             | POST   | `/api/v1/comments/{commentId}/like`                                               | User               | -                              | -                             | 201. Thích 2 lần → 409                     |
 | 6   | Bỏ thích          | DELETE | `/api/v1/comments/{commentId}/like`                                               | User               | -                              | -                             | Chưa thích mà bỏ → 404                     |
-| 7   | DS kiểm duyệt     | GET    | `/api/v1/admin/comments?movieId=&isApproved=&search=&page=1&limit=15`             | Admin              | movieId?, isApproved?, search? | AdminCommentList + pagination | **Phẳng**, không dựng cây                  |
-| 8   | Ẩn / hiện lại     | PATCH  | `/api/v1/admin/comments/{commentId}/approval`                                     | Admin              | isApproved (bool)              | -                             | Xem lưu ý bên dưới                         |
+| 7   | DS kiểm duyệt     | GET    | `/api/v1/admin/comments?movieId=&isApproved=&deleted=&search=&page=1&limit=15`    | Admin              | movieId?, isApproved?, deleted?, search? | AdminCommentList + pagination | `deleted=true` lấy riêng bình luận đã xóa |
+| 8   | Ẩn / hiện lại     | PATCH  | `/api/v1/admin/comments/{commentId}/approval`                                     | Admin              | isApproved (bool), reason?     | -                             | Ẩn bắt buộc có lý do, hiện lại xóa lý do  |
 | 9   | Bình luận của tôi | GET    | `/api/v1/me/comments?page=1&limit=15&sortBy=&sortDir=`                            | User               | phân trang                     | MyCommentList + pagination    | Lịch sử bình luận của chính mình           |
 
 ### Lưu ý nghiệp vụ
@@ -1523,6 +1525,10 @@ Bình luận **lồng nhau không giới hạn cấp**: một bình luận trả
 - **`parentId`** trỏ được tới bình luận ở bất kỳ cấp nào. Nếu bình luận cha thuộc phim khác → 400 `comment_parent_mismatch`.
 - **Tự động duyệt**: bình luận hiện ngay sau khi đăng, không cần admin phê duyệt.
 - **Ẩn một bình luận là ẩn cả nhánh con của nó.** Cây được dựng từ gốc trở xuống, nên con của một nút bị ẩn trở thành mồ côi và cũng không hiện ra.
+- Admin chỉ **ẩn/hiện**, không xóa bình luận của người khác. Người viết tự xóa bình luận của mình qua DELETE; hệ thống lưu `deleted_at`, `deleted_by_user_id`, `deletion_root_id` cho cả nhánh. Danh sách admin `deleted=true` chỉ để theo dõi, không có thao tác khôi phục.
+- Danh sách admin tìm theo **tên phim, tên người viết, nội dung**; khi có `movieId`, chỉ tìm tên người viết và nội dung. Kết quả có tên phim/tập, tên/avatar người viết, lý do ẩn và dấu vết xóa.
+- Khi admin trực tiếp ẩn bình luận, `reason` là một chuỗi gồm lý do mẫu đã chọn và thông tin bổ sung tùy chọn; lưu trong `comment.moderation_reason`, gửi thông báo cho tác giả. Danh sách `/me/comments` trả `moderationReason` cho bình luận trực tiếp bị ẩn và `hiddenByParent` cho bình luận nằm dưới cha bị ẩn. Lý do của cha không lộ cho tác giả bình luận con.
+- CMS chọn câu trả lời mẫu khi giải quyết/từ chối báo cáo hoặc từ chối hoàn tiền. Chuỗi kết hợp câu mẫu và thông tin bổ sung được gửi vào `adminNote` hiện có (`report.admin_note` hoặc `payment_refund.admin_note`). `reason`/`description` người dùng gửi không bị thay đổi. Không có API hay cột riêng cho mẫu câu.
 - **Thông báo**: trả lời bình luận của người khác sẽ sinh notification `COMMENT_REPLY` với `referenceType = COMMENT`. Tự trả lời chính mình thì không.
 - **`likeCount` có thể trễ tối đa vài phút** so với cột trong database (số lượt thích đếm ở Redis rồi gộp xuống định kỳ), nhưng **luôn đúng với số lượt thích thật** — nguồn sự thật là bảng `comment_like`.
 
@@ -1553,14 +1559,27 @@ Bình luận **lồng nhau không giới hạn cấp**: một bình luận trả
   "id": "string",
   "content": "string",
   "movieId": "string",
+  "movieTitle": "string | null",
   "episodeId": "string | null",
+  "episodeTitle": "string | null",
   "parentId": "string | null",
   "author": { "id": "string", "name": "string", "avatarUrl": "string | null" },
   "isApproved": true,
   "likeCount": 12,
-  "createdAt": "datetime"
+  "createdAt": "datetime",
+  "deletedAt": "datetime | null",
+  "deletedByUserId": "string | null",
+  "deletedByName": "string | null",
+  "deletionRootId": "string | null",
+  "moderationReason": "string | null"
 }
 ```
+
+### MyCommentDetail
+
+`GET /api/v1/me/comments` trả các bình luận chưa bị xóa của chính người dùng, gồm `id`, `content`, `movieId`, `movieSlug`, `movieTitle`, `posterUrl`, `episodeId`, `episodeNumber`, `episodeTitle`, `parentId`, `likeCount`, `isApproved`, `createdAt`, `updatedAt`, `moderationReason` và `hiddenByParent`. `hiddenByParent=true` nghĩa là một bình luận cha đã bị admin ẩn; trường `moderationReason` chỉ là lý do ẩn trực tiếp của chính bình luận đó.
+
+`likeCount` ở API này bằng số đã lưu trong DB cộng phần thay đổi chưa gộp ở Redis, giống API bình luận công khai và Admin. Danh sách tập công khai trả `id` của tập để Client ghép chính xác với `contentId` từ `/play`.
 
 ---
 
@@ -1838,7 +1857,7 @@ Hai module cuối cùng đang để trạng thái "chưa implement" nay đã ch�
 | `/api/v1/movies/{movieSlug}/comments`         | GET    | Public           |
 | `/api/v1/movies/{movieSlug}/comments`         | POST   | User             |
 | `/api/v1/comments/{commentId}`                | PATCH  | Chủ sở hữu       |
-| `/api/v1/comments/{commentId}`                | DELETE | Chủ sở hữu/Admin |
+| `/api/v1/comments/{commentId}`                | DELETE | Chủ sở hữu       |
 | `/api/v1/comments/{commentId}/like`           | POST   | User             |
 | `/api/v1/comments/{commentId}/like`           | DELETE | User             |
 | `/api/v1/admin/comments`                      | GET    | Admin            |

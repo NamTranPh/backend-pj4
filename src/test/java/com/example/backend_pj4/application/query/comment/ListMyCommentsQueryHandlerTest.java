@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.example.backend_pj4.application.dto.comment.MyCommentResult;
+import com.example.backend_pj4.application.port.out.CommentLikeCounter;
 import com.example.backend_pj4.application.service.StorageUrlResolver;
 import com.example.backend_pj4.common.constants.enums.SortOrder;
 import com.example.backend_pj4.common.pagination.PageQuery;
@@ -31,6 +32,7 @@ class ListMyCommentsQueryHandlerTest {
     private MovieRepository movieRepository;
     private EpisodeRepository episodeRepository;
     private StorageUrlResolver storageUrlResolver;
+    private CommentLikeCounter commentLikeCounter;
     private ListMyCommentsQueryHandler handler;
 
     @BeforeEach
@@ -39,7 +41,8 @@ class ListMyCommentsQueryHandlerTest {
         movieRepository = mock(MovieRepository.class);
         episodeRepository = mock(EpisodeRepository.class);
         storageUrlResolver = mock(StorageUrlResolver.class);
-        handler = new ListMyCommentsQueryHandler(commentRepository, movieRepository, episodeRepository, storageUrlResolver);
+        commentLikeCounter = mock(CommentLikeCounter.class);
+        handler = new ListMyCommentsQueryHandler(commentRepository, movieRepository, episodeRepository, storageUrlResolver, commentLikeCounter);
     }
 
     @Test
@@ -77,6 +80,7 @@ class ListMyCommentsQueryHandlerTest {
                 .title("Tap 2")
                 .build();
         when(episodeRepository.findByIds(anyCollection())).thenReturn(List.of(ep1));
+        when(commentLikeCounter.deltasOf(anyCollection())).thenReturn(java.util.Map.of("cmt_1", 1L));
 
         PageResult<MyCommentResult> result = handler.execute(userId, query);
 
@@ -89,7 +93,7 @@ class ListMyCommentsQueryHandlerTest {
         assertThat(item.posterUrl()).isEqualTo("http://cdn/posters/m1.jpg");
         assertThat(item.episodeNumber()).isEqualTo(2);
         assertThat(item.episodeTitle()).isEqualTo("Tap 2");
-        assertThat(item.likeCount()).isEqualTo(5);
+        assertThat(item.likeCount()).isEqualTo(6);
         assertThat(item.isApproved()).isTrue();
     }
 

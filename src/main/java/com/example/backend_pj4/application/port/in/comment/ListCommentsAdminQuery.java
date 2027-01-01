@@ -15,7 +15,8 @@ public interface ListCommentsAdminQuery {
     /**
      * @param movieId    null nghia la moi phim
      * @param isApproved null nghia la ca da duyet lan dang an
-     * @param search     tu khoa tim trong noi dung binh luan
+     * @param search     tìm trong nội dung, tên người viết và tên phim (nếu không lọc movieId)
+     * @param deleted    true lấy danh sách đã xóa mềm, chỉ để theo dõi
      */
-    PageResult<AdminCommentResult> execute(String movieId, Boolean isApproved, String search, PageQuery query);
+    PageResult<AdminCommentResult> execute(String movieId, Boolean isApproved, String search, boolean deleted, PageQuery query);
 }

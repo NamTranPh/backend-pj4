@@ -16,6 +16,8 @@ public record MyCommentResult(
         long likeCount,
         boolean isApproved,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String moderationReason,
+        boolean hiddenByParent
 ) {
 }

@@ -72,10 +72,15 @@ public class MovieResultMapper {
     }
 
     public MovieDetailResult toDetailResult(Movie movie, List<EpisodeResult> episodes) {
-        return toDetailResult(movie, episodes, false);
+        return toDetailResult(movie, episodes, false, 0L, 0L);
     }
 
     public MovieDetailResult toDetailResult(Movie movie, List<EpisodeResult> episodes, Boolean isFavorite) {
+        return toDetailResult(movie, episodes, isFavorite, 0L, 0L);
+    }
+
+    public MovieDetailResult toDetailResult(Movie movie, List<EpisodeResult> episodes, Boolean isFavorite,
+                                           Long ratingCount, Long commentCount) {
         List<GenreResult> genres = movie.getGenres() != null
                 ? movie.getGenres().stream().map(GenreResultMapper::toResult).toList()
                 : Collections.emptyList();
@@ -111,6 +116,8 @@ public class MovieResultMapper {
                 movie.getVideoQualities(),
                 movie.getAudioTracks(),
                 movie.getRating(),
+                ratingCount,
+                commentCount,
                 movie.getViewCount(),
                 movie.getRawFileKey(),
                 movie.getMasterPlaylistKey(),

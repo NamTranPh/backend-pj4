@@ -14,6 +14,8 @@ import com.example.backend_pj4.application.dto.comment.CommentResult;
 import com.example.backend_pj4.application.service.StorageUrlResolver;
 import com.example.backend_pj4.domain.model.Comment;
 import com.example.backend_pj4.domain.model.User;
+import com.example.backend_pj4.domain.model.Movie;
+import com.example.backend_pj4.domain.model.Episode;
 
 /**
  * Dựng cây bình luận và phủ thông tin riêng của từng người xem lên trên.
@@ -100,16 +102,24 @@ public class CommentResultMapper {
     }
 
     public AdminCommentResult toAdminResult(Comment comment, User author, long likeDelta) {
+        return toAdminResult(comment, author, likeDelta, null, null, null);
+    }
+
+    public AdminCommentResult toAdminResult(Comment comment, User author, long likeDelta, Movie movie, Episode episode, User deletedBy) {
         return new AdminCommentResult(
                 comment.getId(),
                 comment.getContent(),
                 comment.getMovieId(),
+                movie == null ? null : movie.getTitle(),
                 comment.getEpisodeId(),
+                episode == null ? null : episode.getTitle(),
                 comment.getParentId(),
                 toAuthor(comment.getUserId(), author),
                 Boolean.TRUE.equals(comment.getIsApproved()),
                 Math.max(0, safeLikeCount(comment) + likeDelta),
-                comment.getCreatedAt());
+                comment.getCreatedAt(), comment.getDeletedAt(), comment.getDeletedByUserId(),
+                deletedBy == null ? null : deletedBy.getName(),
+                comment.getDeletionRootId(), comment.getModerationReason());
     }
 
     /** Một nút rời, dùng cho phản hồi ngay sau khi tạo hoặc sửa bình luận. */

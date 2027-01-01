@@ -56,6 +56,14 @@ public class JpaCommentRepositoryAdapter implements CommentRepository {
     }
 
     @Override
+    public PageResult<Comment> findDeletedForAdmin(String movieId, String search, PageQuery query) {
+        var page = commentJpaRepository.findDeletedForAdmin(movieId,
+                search == null || search.isBlank() ? null : search.trim(),
+                org.springframework.data.domain.PageRequest.of(query.page(), query.size()));
+        return PageableMapper.toPageResult(page, commentPersistenceMapper::toDomain);
+    }
+
+    @Override
     public List<Comment> findByRootIds(Collection<String> rootIds) {
         if (rootIds == null || rootIds.isEmpty()) {
             return List.of();
@@ -65,11 +73,11 @@ public class JpaCommentRepositoryAdapter implements CommentRepository {
     }
 
     @Override
-    public void softDeleteByIds(Collection<String> ids) {
+    public void softDeleteByIds(Collection<String> ids, String deletedByUserId, String deletionRootId) {
         if (ids == null || ids.isEmpty()) {
             return;
         }
-        commentJpaRepository.softDeleteByIds(ids, LocalDateTime.now());
+        commentJpaRepository.softDeleteByIds(ids, LocalDateTime.now(), deletedByUserId, deletionRootId);
     }
 
     @Override

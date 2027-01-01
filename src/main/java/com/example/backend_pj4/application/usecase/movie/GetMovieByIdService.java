@@ -18,6 +18,8 @@ import com.example.backend_pj4.domain.model.Movie;
 import com.example.backend_pj4.domain.repository.EpisodeRepository;
 import com.example.backend_pj4.domain.repository.FavoriteRepository;
 import com.example.backend_pj4.domain.repository.MovieRepository;
+import com.example.backend_pj4.domain.repository.CommentRepository;
+import com.example.backend_pj4.domain.repository.RatingRepository;
 
 @Service
 public class GetMovieByIdService implements GetMovieByIdUseCase {
@@ -27,19 +29,25 @@ public class GetMovieByIdService implements GetMovieByIdUseCase {
     private final FavoriteRepository favoriteRepository;
     private final MovieResultMapper movieResultMapper;
     private final EpisodeResultMapper episodeResultMapper;
+    private final CommentRepository commentRepository;
+    private final RatingRepository ratingRepository;
 
     public GetMovieByIdService(
             MovieRepository movieRepository,
             EpisodeRepository episodeRepository,
             FavoriteRepository favoriteRepository,
             MovieResultMapper movieResultMapper,
-            EpisodeResultMapper episodeResultMapper
+            EpisodeResultMapper episodeResultMapper,
+            CommentRepository commentRepository,
+            RatingRepository ratingRepository
     ) {
         this.movieRepository = movieRepository;
         this.episodeRepository = episodeRepository;
         this.favoriteRepository = favoriteRepository;
         this.movieResultMapper = movieResultMapper;
         this.episodeResultMapper = episodeResultMapper;
+        this.commentRepository = commentRepository;
+        this.ratingRepository = ratingRepository;
     }
 
     @Override
@@ -68,6 +76,8 @@ public class GetMovieByIdService implements GetMovieByIdUseCase {
             isFavorite = favoriteRepository.existsByUserIdAndMovieId(userId, movie.getId());
         }
 
-        return movieResultMapper.toDetailResult(movie, episodes, isFavorite);
+        long ratingCount = ratingRepository.countByMovieIds(List.of(movie.getId())).getOrDefault(movie.getId(), 0L);
+        long commentCount = commentRepository.countByMovieIds(List.of(movie.getId())).getOrDefault(movie.getId(), 0L);
+        return movieResultMapper.toDetailResult(movie, episodes, isFavorite, ratingCount, commentCount);
     }
 }

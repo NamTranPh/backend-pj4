@@ -283,15 +283,19 @@ Entity JPA là nguồn cập nhật schema khi chạy với `ddl-auto=update`; F
 | 8   | is_approved | BOOLEAN       | -                             | Đã duyệt                                   |
 | 9   | like_count  | INT           | -                             | Số lượt like (ảnh chụp lúc gộp)            |
 | 10  | deleted_at  | TIMESTAMP     | -                             | Soft delete                                |
-| 11  | created_at  | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                                   |
-| 12  | updated_at  | TIMESTAMP     | -                             | Ngày cập nhật                              |
+| 11  | deleted_by_user_id | UUID (String) | -                       | Người thực hiện xóa nhánh                  |
+| 12  | deletion_root_id  | UUID (String) | INDEX                   | Bình luận được người dùng chọn xóa         |
+| 13  | moderation_reason | TEXT          | -                       | Lý do admin trực tiếp ẩn bình luận         |
+| 14  | created_at  | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP     | Ngày tạo                                   |
+| 15  | updated_at  | TIMESTAMP     | -                             | Ngày cập nhật                              |
 
-**Soft delete:** `@Where(clause = "deleted_at IS NULL")`
+**Soft delete:** `@SQLRestriction("deleted_at IS NULL")` cho truy vấn thông thường. Truy vấn riêng của admin dùng SQL native để đọc bản ghi đã xóa; `deleted_by_user_id` và `deletion_root_id` cho biết người thực hiện và gốc nhánh xóa. Migration: `V20270101_01__comment_moderation_audit.sql`.
 
 **Index:**
 
 - PRIMARY KEY: id
 - INDEX: idx_comment_user_id, idx_comment_movie_id, idx_comment_episode_id, idx_comment_deleted_at, idx_comment_root_id
+- INDEX: idx_comment_deletion_root_id
 - INDEX GHÉP: idx_comment_movie_created (movie_id, created_at), idx_comment_movie_like (movie_id, like_count)
 
 Hai index ghép phục vụ đúng hai lựa chọn sắp xếp của `GET /api/v1/movies/{slug}/comments` (`createdAt` và `likeCount`). Chỉ có index riêng trên `movie_id` thì mệnh đề `WHERE` dùng được index nhưng `ORDER BY` vẫn phải filesort toàn bộ bình luận của phim rồi mới `LIMIT`.

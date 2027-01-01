@@ -17,6 +17,7 @@ public class RequestAdminCommentDto extends PageQueryParamDto {
 
     @Parameter(description = "Lọc theo trạng thái duyệt (true: đã duyệt, false: chờ duyệt / bị ẩn)")
     private Boolean isApproved;
+    private Boolean deleted;
 
     public RequestAdminCommentDto() {
     }
@@ -38,6 +39,8 @@ public class RequestAdminCommentDto extends PageQueryParamDto {
     public Boolean getIsApproved() {
         return isApproved;
     }
+    public Boolean getDeleted() { return deleted; }
+    public void setDeleted(Boolean deleted) { this.deleted = deleted; }
 
     public void setIsApproved(Boolean isApproved) {
         this.isApproved = isApproved;
