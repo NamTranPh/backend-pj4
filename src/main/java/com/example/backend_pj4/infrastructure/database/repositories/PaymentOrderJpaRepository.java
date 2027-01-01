@@ -8,8 +8,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 
 import com.example.backend_pj4.infrastructure.database.entities.PaymentOrderJpaEntity;
@@ -18,9 +21,24 @@ public interface PaymentOrderJpaRepository extends
         JpaRepository<PaymentOrderJpaEntity, String>,
         JpaSpecificationExecutor<PaymentOrderJpaEntity> {
 
+    @Override
+    @EntityGraph(attributePaths = "user")
+    Page<PaymentOrderJpaEntity> findAll(org.springframework.data.jpa.domain.Specification<PaymentOrderJpaEntity> spec,
+                                        Pageable pageable);
+
+    @Override
+    @EntityGraph(attributePaths = "user")
+    Optional<PaymentOrderJpaEntity> findById(String id);
+
+    @EntityGraph(attributePaths = "user")
     Optional<PaymentOrderJpaEntity> findByTransactionCode(String transactionCode);
 
+    @EntityGraph(attributePaths = "user")
     Page<PaymentOrderJpaEntity> findByUser_Id(String userId, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PaymentOrderJpaEntity p WHERE p.id = :id")
+    Optional<PaymentOrderJpaEntity> findByIdForUpdate(@Param("id") String id);
 
     @Query("SELECT p FROM PaymentOrderJpaEntity p WHERE p.gateway = :gateway AND p.status = 'PENDING' "
             + "AND p.createdAt >= :since ORDER BY p.createdAt ASC")

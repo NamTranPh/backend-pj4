@@ -1,13 +1,16 @@
-package com.example.backend_pj4.presentation.statistics.request;
+package com.example.backend_pj4.presentation.payment.request;
 
 import java.time.LocalDate;
+
 import org.springframework.format.annotation.DateTimeFormat;
 
-public class StatisticsDateQuery {
+public class RefundStatisticsQuery {
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate fromDate;
+
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate toDate;
+
     public LocalDate getFromDate() { return fromDate; }
     public void setFromDate(LocalDate fromDate) { this.fromDate = fromDate; }
     public LocalDate getToDate() { return toDate; }

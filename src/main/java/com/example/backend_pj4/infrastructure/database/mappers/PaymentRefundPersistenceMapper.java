@@ -19,7 +19,13 @@ public class PaymentRefundPersistenceMapper {
                 .id(entity.getId())
                 .paymentOrderId(entity.getPaymentOrder() != null ? entity.getPaymentOrder().getId() : null)
                 .userId(entity.getUser() != null ? entity.getUser().getId() : null)
+                .userName(entity.getUser() != null ? entity.getUser().getName() : null)
+                .userAvatarUrl(entity.getUser() != null ? entity.getUser().getProfileUrl() : null)
                 .amount(entity.getAmount())
+                .planName(entity.getPlanName())
+                .bankName(entity.getBankName())
+                .accountName(entity.getAccountName())
+                .accountNumber(entity.getAccountNumber())
                 .status(entity.getStatus())
                 .reason(entity.getReason())
                 .adminNote(entity.getAdminNote())
@@ -40,6 +46,10 @@ public class PaymentRefundPersistenceMapper {
         PaymentRefundJpaEntity entity = new PaymentRefundJpaEntity();
         entity.setId(domain.getId());
         entity.setAmount(domain.getAmount());
+        entity.setPlanName(domain.getPlanName());
+        entity.setBankName(domain.getBankName());
+        entity.setAccountName(domain.getAccountName());
+        entity.setAccountNumber(domain.getAccountNumber());
         entity.setStatus(domain.getStatus());
         entity.setReason(domain.getReason());
         entity.setAdminNote(domain.getAdminNote());

@@ -12,6 +12,7 @@ public interface PaymentOrderRepository {
     PaymentOrder save(PaymentOrder order);
 
     Optional<PaymentOrder> findById(String id);
+    Optional<PaymentOrder> findByIdForUpdate(String id);
 
     Optional<PaymentOrder> findByTransactionCode(String transactionCode);
 

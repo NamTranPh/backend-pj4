@@ -15,6 +15,8 @@ public class PaymentOrderPersistenceMapper {
         return PaymentOrder.builder()
                 .id(entity.getId())
                 .userId(entity.getUser() != null ? entity.getUser().getId() : null)
+                .userName(entity.getUser() != null ? entity.getUser().getName() : null)
+                .userAvatarUrl(entity.getUser() != null ? entity.getUser().getProfileUrl() : null)
                 .membershipPlanId(entity.getPlan() != null ? entity.getPlan().getId() : null)
                 .planName(entity.getPlanName())
                 .price(entity.getPrice())

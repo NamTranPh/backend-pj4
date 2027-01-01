@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 import com.example.backend_pj4.common.constants.enums.UserRole;
+import com.example.backend_pj4.common.constants.enums.AccountStatus;
 import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.domain.model.User;
@@ -67,6 +68,21 @@ public class JpaUserRepositoryAdapter implements UserRepository {
     @Override
     public boolean existsByEmail(String email) {
         return userJpaRepository.existsByEmail(email);
+    }
+
+    @Override
+    public long countByRole(UserRole role) {
+        return userJpaRepository.countByRole(role);
+    }
+
+    @Override
+    public long countByRoleAndAccountStatus(UserRole role, AccountStatus accountStatus) {
+        return userJpaRepository.countByRoleAndAccountStatus(role, accountStatus);
+    }
+
+    @Override
+    public long countBannedByRole(UserRole role) {
+        return userJpaRepository.countByRoleAndIsBannedTrue(role);
     }
 
     @Override

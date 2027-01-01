@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.backend_pj4.common.constants.enums.UserRole;
+import com.example.backend_pj4.common.constants.enums.AccountStatus;
 import com.example.backend_pj4.infrastructure.database.entities.UserJpaEntity;
 
 public interface UserJpaRepository extends JpaRepository<UserJpaEntity, String> {
@@ -35,6 +36,10 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, String> 
             Pageable pageable);
 
     long countByRole(UserRole role);
+
+    long countByRoleAndAccountStatus(UserRole role, AccountStatus accountStatus);
+
+    long countByRoleAndIsBannedTrue(UserRole role);
 
     @Modifying
     @Transactional

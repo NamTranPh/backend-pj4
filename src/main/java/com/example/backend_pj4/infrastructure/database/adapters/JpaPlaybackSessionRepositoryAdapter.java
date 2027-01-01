@@ -1,6 +1,5 @@
 package com.example.backend_pj4.infrastructure.database.adapters;
 
-import java.time.Instant;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -19,8 +18,5 @@ public class JpaPlaybackSessionRepositoryAdapter implements PlaybackSessionRepos
     }
     public Optional<PlaybackSession> findByIdForUpdate(String id) {
         return repository.findByIdForUpdate(id).map(mapper::toDomain);
-    }
-    public long countCountedBetween(Instant from, Instant toExclusive) {
-        return repository.countByCountedAtGreaterThanEqualAndCountedAtLessThan(from, toExclusive);
     }
 }

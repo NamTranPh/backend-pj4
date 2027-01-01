@@ -9,12 +9,18 @@ public class PaymentResultMapper {
     }
 
     public static PaymentOrderResult toResult(PaymentOrder order) {
+        return toResult(order, order != null ? order.getUserAvatarUrl() : null);
+    }
+
+    public static PaymentOrderResult toResult(PaymentOrder order, String userAvatarUrl) {
         if (order == null) {
             return null;
         }
 
         return new PaymentOrderResult(
                 order.getId(),
+                order.getUserName(),
+                userAvatarUrl,
                 order.getPlanName(),
                 order.getPrice(),
                 order.getStatus() != null ? order.getStatus().name() : null,

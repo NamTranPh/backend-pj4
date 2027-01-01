@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.backend_pj4.application.dto.user.UserProfileResult;
+import com.example.backend_pj4.application.dto.user.AdminUserStatisticsResult;
+import com.example.backend_pj4.application.port.in.user.GetAdminUserStatisticsQuery;
 import com.example.backend_pj4.application.port.in.user.GetUserByIdUseCase;
 import com.example.backend_pj4.application.port.in.user.ListUsersQuery;
 import com.example.backend_pj4.domain.repository.filter.UserFilter;
@@ -33,13 +35,16 @@ public class AdminUserController {
     private final ListUsersQuery listUsersQuery;
     private final GetUserByIdUseCase getUserByIdUseCase;
     private final ToggleUserBanUseCase toggleUserBanUseCase;
+    private final GetAdminUserStatisticsQuery getAdminUserStatisticsQuery;
 
     public AdminUserController(ListUsersQuery listUsersQuery,
                                GetUserByIdUseCase getUserByIdUseCase,
-                               ToggleUserBanUseCase toggleUserBanUseCase) {
+                               ToggleUserBanUseCase toggleUserBanUseCase,
+                               GetAdminUserStatisticsQuery getAdminUserStatisticsQuery) {
         this.listUsersQuery = listUsersQuery;
         this.getUserByIdUseCase = getUserByIdUseCase;
         this.toggleUserBanUseCase = toggleUserBanUseCase;
+        this.getAdminUserStatisticsQuery = getAdminUserStatisticsQuery;
     }
 
     @Operation(summary = "Lấy danh sách người dùng (phân trang). Quyền truy cập: ADMIN.")
@@ -48,6 +53,12 @@ public class AdminUserController {
         return listUsersQuery.execute(
                 new UserFilter(params.search()),
                 PageableFactory.create(params, ListUsersQuery.SORTABLE, ListUsersQuery.DEFAULT_SORT));
+    }
+
+    @Operation(summary = "Lấy thống kê tổng quan người dùng (chỉ tài khoản USER chưa xóa mềm). Quyền truy cập: ADMIN.")
+    @GetMapping("/statistics")
+    public ResponseEntity<AdminUserStatisticsResult> getStatistics() {
+        return ResponseEntity.ok(getAdminUserStatisticsQuery.execute());
     }
 
     @Operation(summary = "Lấy chi tiết người dùng theo ID. Quyền truy cập: ADMIN.")

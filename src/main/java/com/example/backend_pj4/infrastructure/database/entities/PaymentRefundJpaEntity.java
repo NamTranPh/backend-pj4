@@ -47,6 +47,18 @@ public class PaymentRefundJpaEntity {
     @Column(name = "amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
+    @Column(name = "plan_name", length = 100)
+    private String planName;
+
+    @Column(name = "bank_name", length = 100)
+    private String bankName;
+
+    @Column(name = "account_name", length = 150)
+    private String accountName;
+
+    @Column(name = "account_number", length = 50)
+    private String accountNumber;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     private RefundStatus status;
@@ -102,6 +114,10 @@ public class PaymentRefundJpaEntity {
     public void setPaymentOrder(PaymentOrderJpaEntity paymentOrder) { this.paymentOrder = paymentOrder; }
     public void setUser(UserJpaEntity user) { this.user = user; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
+    public void setPlanName(String planName) { this.planName = planName; }
+    public void setBankName(String bankName) { this.bankName = bankName; }
+    public void setAccountName(String accountName) { this.accountName = accountName; }
+    public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
     public void setStatus(RefundStatus status) { this.status = status; }
     public void setReason(String reason) { this.reason = reason; }
     public void setAdminNote(String adminNote) { this.adminNote = adminNote; }

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import com.example.backend_pj4.domain.model.Membership;
 import com.example.backend_pj4.domain.repository.MembershipRepository;
+import com.example.backend_pj4.common.constants.enums.UserRole;
 import com.example.backend_pj4.infrastructure.database.mappers.MembershipPersistenceMapper;
 import com.example.backend_pj4.infrastructure.database.repositories.MembershipJpaRepository;
 
@@ -59,6 +60,11 @@ public class JpaMembershipRepositoryAdapter implements MembershipRepository {
     public List<Membership> findActiveByPlanId(String planId) {
         return membershipJpaRepository.findByIsActiveTrueAndPlan_Id(planId).stream()
                 .map(membershipPersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    public long countActiveUsersByRole(UserRole role, LocalDate today) {
+        return membershipJpaRepository.countActiveUsersByRole(role, today);
     }
 
     @Override

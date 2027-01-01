@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.example.backend_pj4.infrastructure.database.entities.MembershipJpaEntity;
+import com.example.backend_pj4.common.constants.enums.UserRole;
 
 @Repository
 public interface MembershipJpaRepository extends JpaRepository<MembershipJpaEntity, String> {
@@ -27,4 +28,9 @@ public interface MembershipJpaRepository extends JpaRepository<MembershipJpaEnti
                                                               @Param("today") LocalDate today);    
                                                                                                                    
     List<MembershipJpaEntity> findByIsActiveTrueAndPlan_Id(String planId);
+
+    @Query("SELECT COUNT(DISTINCT m.user.id) FROM MembershipJpaEntity m "
+            + "WHERE m.isActive = true AND m.endDate >= :today AND m.user.role = :role "
+            + "AND m.user.deletedAt IS NULL")
+    long countActiveUsersByRole(@Param("role") UserRole role, @Param("today") LocalDate today);
 }

@@ -2,10 +2,8 @@
 
 > **Mục đích:** Tài liệu API cho Frontend - danh sách endpoint, request/response, flow
 
-**Cập nhật lần cuối:** 2026-12-26
-**Version:** 5.1
-
----
+**Cập nhật lần cuối:** 2027-01-01
+**Version:** 5.3
 
 ## QUY ĐỊNH
 
@@ -20,8 +18,8 @@
 ## MỤC LỤC THEO THỨ TỰ TÍCH HỢP FE
 
 1. Enums và quy ước response.
-2. API Flows: Auth → Account/Session → Catalog → Playback → Upload/Publication → Favorite/History → Membership/Payment → Refund → Notification → Comment/Rating → Report/Statistics.
-3. API Modules: Auth → Account → User/Admin → Genre → Actor → Movie/Episode → Streaming → Favorite/History → Membership/Payment/Refund → Notification → Comment/Rating → Report/Statistics.
+2. API Flows: Auth → Account/Session → Catalog → Playback → Upload/Publication → Favorite/History → Membership/Payment → Refund → Notification → Comment/Rating → Report.
+3. API Modules: Auth → Account → User/Admin → Genre → Actor → Movie/Episode → Streaming → Favorite/History → Membership/Payment/Refund → Notification → Comment/Rating → Report.
 4. Authentication, error codes và lịch sử cập nhật.
 
 Các bảng endpoint trong tài liệu được sắp theo mục lục này. Khi tích hợp một màn hình, đọc flow tương ứng trước rồi đối chiếu bảng module và DTO.
@@ -105,7 +103,7 @@ Các bảng endpoint trong tài liệu được sắp theo mục lục này. Khi
 ### RefundStatus
 
 ```json
-["REQUESTED", "PROCESSING", "COMPLETED", "CANCELLED", "REJECTED"]
+["REQUESTED", "COMPLETED", "REJECTED"]
 ```
 
 ### PaymentGateway
@@ -180,7 +178,7 @@ Auth
   → Refund (Admin)
   → Notification
   → Comment / Rating
-  → Report / Statistics
+  → Report
 ```
 
 Không gọi flow phía sau nếu flow tiền đề chưa hoàn tất: cần đăng nhập trước khi gọi account, playback premium, favorite, history, payment hoặc các API admin; cần có movie trước khi tạo episode/upload.
@@ -310,11 +308,11 @@ POST /api/v1/payments/{transactionCode}/cancel
   → Backend: cập nhật CANCELLED nguyên tử (nếu đơn đã COMPLETED thì giữ nguyên và trả 200 OK với status hiện tại)
   → Response: HTTP 200 OK kèm PaymentOrderResult (F12 sạch bóng, không lỗi đỏ)
 
-[Luồng Hoàn Tiền - Admin]
-1. Admin tạo yêu cầu hoàn tiền:
-   POST /api/v1/admin/refunds/request
-   → Body: { paymentOrderId, amount, reason }
-   → Response: PaymentRefundResult (status: "REQUESTED")
+[Luồng Hoàn Tiền - Client/Admin]
+1. Client gửi yêu cầu trong 24 giờ từ completedAt của đơn đã thanh toán:
+   POST /api/v1/me/refunds
+   → Body: { paymentOrderId, bankName, accountName, accountNumber, reason }
+   → Backend lấy tên gói và toàn bộ số tiền từ đơn, lưu status REQUESTED.
 
 2. Admin thực hiện chuyển khoản cho khách xong → Xác nhận hoàn tiền:
    POST /api/v1/admin/refunds/{id}/process
@@ -402,13 +400,15 @@ GET /api/v1/me/membership                       → đọc quyền VIP sau khi h
 
 Webhook là callback từ PayOS, không gọi từ browser. Webhook là đường cập nhật chính; FE gọi `POST /sync` cho đơn còn `PENDING` để backend hỏi PayOS trực tiếp khi cần. `GET /status` chỉ đọc trạng thái đã lưu. FE không tự đánh dấu thanh toán thành công; backend chỉ trả `COMPLETED` sau khi quyết toán membership hoàn tất.
 
-### 12. Refund Flow (Admin)
+### 12. Refund Flow (Client/Admin)
 
 ```
 GET /api/v1/admin/refunds                       → lọc danh sách phiếu hoàn tiền
-POST /api/v1/admin/refunds/request              → REQUESTED
+GET /api/v1/admin/refunds/statistics            → thống kê yêu cầu và số tiền đã hoàn
+POST /api/v1/me/refunds                         → REQUESTED trong 24 giờ, hoàn toàn phần
+GET /api/v1/admin/refunds/{id}                  → xem thông tin ngân hàng để chuyển khoản
 POST /api/v1/admin/refunds/{id}/process         → COMPLETED sau khi chuyển khoản
-POST /api/v1/admin/refunds/{id}/cancel          → hủy/từ chối phiếu
+POST /api/v1/admin/refunds/{id}/reject          → REJECTED, ghi lý do
 ```
 
 Khi process thành công, backend cập nhật order, điều chỉnh membership và tạo notification. FE chỉ cho phép process khi nghiệp vụ đã chuyển khoản thực tế.
@@ -439,17 +439,16 @@ DELETE /api/v1/me/ratings/{movieSlug}               → xóa rating
 
 Comment admin dùng `GET /api/v1/admin/comments` và `PATCH /api/v1/admin/comments/{commentId}/approval`; việc ẩn comment sẽ ẩn cả nhánh con.
 
-### 15. Report & Statistics Flow
+### 15. Report Flow
 
 ```
 POST /api/v1/reports                           → user tạo báo cáo
 GET /api/v1/reports/me                         → user xem báo cáo của mình
 GET /api/v1/admin/reports                      → admin lọc và phân trang
 PATCH /api/v1/admin/reports/{id}/resolve       → REVIEWING/RESOLVED/REJECTED
-GET /api/v1/admin/statistics?fromDate=&toDate= → số liệu thống kê tổng quan
 ```
 
-Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổng hợp, trong đó `qualifiedViews` chịu ảnh hưởng bởi khoảng ngày.
+Report list dùng `PageResult<ReportResult>`.
 
 ---
 
@@ -534,11 +533,23 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 
 | STT | Chức năng      | Method | Path                                                  | Auth  | Request                    | Response                        | Note       |
 | --- | -------------- | ------ | ----------------------------------------------------- | ----- | -------------------------- | ------------------------------- | ---------- |
-| 1   | Get all users  | GET    | `/api/v1/admin/users?search=&page=1&limit=10&sortBy=` | Admin | search, page, limit        | PageResult\<UserProfileResult\> | Admin only |
-| 2   | Get user by ID | GET    | `/api/v1/admin/users/{id}`                            | Admin | -                          | UserProfileResult               | Admin only |
-| 3   | Toggle ban     | PATCH  | `/api/v1/admin/users/{id}/ban`                        | Admin | banned (boolean, required) | void                            | Admin only |
+| 1   | User statistics | GET    | `/api/v1/admin/users/statistics`                      | Admin | -                          | AdminUserStatisticsResult       | Admin only |
+| 2   | Get all users   | GET    | `/api/v1/admin/users?search=&page=1&limit=10&sortBy=` | Admin | search, page, limit        | PageResult\<UserProfileResult\> | Admin only |
+| 3   | Get user by ID  | GET    | `/api/v1/admin/users/{id}`                            | Admin | -                          | UserProfileResult               | Admin only |
+| 4   | Toggle ban      | PATCH  | `/api/v1/admin/users/{id}/ban`                        | Admin | banned (boolean, required) | void                            | Admin only |
 
 `GET /api/v1/admin/users` và `GET /api/v1/admin/users/{id}` kiểm tra membership còn hiệu lực tại ngày hiện tại. `isVip`, `currentPlanName`, `membershipEndDate` được lấy từ membership thực tế; nếu không có membership còn hạn thì trả `false` và hai trường chi tiết là `null`.
+
+`AdminUserStatisticsResult` chỉ tổng hợp role `USER`, không tính tài khoản đã xóa mềm. `activeUsers` đếm `accountStatus=ACTIVE`; `vipMembers` đếm user có membership active và `endDate` chưa qua hôm nay; `bannedUsers` đếm tài khoản có `isBanned=true`.
+
+```json
+{
+  "totalUsers": 120,
+  "activeUsers": 105,
+  "vipMembers": 24,
+  "bannedUsers": 3
+}
+```
 
 **UserProfileResult DTO:**
 
@@ -783,19 +794,31 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 
 ### Admin
 
-| STT | Chức năng               | Method | Path                                                                                                                 | Auth  | Request                                                                                                                                                                                                                                                                                                                                               | Response               |
-| --- | ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| STT | Chức năng               | Method | Path                                                                                                                 | Auth  | Request                                                                                                                                                                                                                                                                                                                                                         | Response               |
+| --- | ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | 1   | Create movie            | POST   | `/api/v1/admin/movies`                                                                                               | Admin | title, originalTitle?, description?, releaseYear?, duration? (seconds), director?, movieActors? [{ actorId, characterName?, orderIndex? }], country?, language?, trailerUrl?, movieType (SINGLE/SERIES - default SINGLE), totalEpisodes?, ageRating? (P/K/T13/T16/T18/C - default T18), videoQualities? (default HD), audioTracks? (default VIETSUB), genreIds? | MovieResult            |
 | 2   | Update movie            | PATCH  | `/api/v1/admin/movies/{id}`                                                                                          | Admin | (all fields optional: title?, originalTitle?, description?, releaseYear?, duration? (seconds), director?, movieActors? [{ actorId, characterName?, orderIndex? }], country?, language?, trailerUrl?, movieType?, totalEpisodes?, ageRating?, videoQualities?, audioTracks?, isFeatured?, isPremium?, status?, visibility?, genreIds?)                           | MovieResult            |
-| 3   | Get movie detail        | GET    | `/api/v1/admin/movies/{slug}`                                                                                        | Admin | -                                                                                                                                                                                                                                                                                                                                                     | MovieDetailResult      |
-| 4   | Get all movies          | GET    | `/api/v1/admin/movies?search=&type=&status=&genreId=&year=&country=&ageRating=&quality=&audioTrack=&page=1&limit=10` | Admin | search, type, status, genreId, year, country, ageRating, quality, audioTrack, page, limit                                                                                                                                                                                                                                                             | MovieList + pagination |
-| 5   | Delete movie            | DELETE | `/api/v1/admin/movies/{id}`                                                                                          | Admin | -                                                                                                                                                                                                                                                                                                                                                     | void                   |
-| 6   | Restore movie           | PATCH  | `/api/v1/admin/movies/{id}/restore`                                                                                  | Admin | -                                                                                                                                                                                                                                                                                                                                                     | MovieResult            |
-| 7   | Upload poster preview   | POST   | `/api/v1/admin/movies/posters`                                                                                       | Admin | file (multipart)                                                                                                                                                                                                                                                                                                                                      | MediaUploadResult      |
-| 8   | Upload backdrop preview | POST   | `/api/v1/admin/movies/backdrops`                                                                                     | Admin | file (multipart)                                                                                                                                                                                                                                                                                                                                      | MediaUploadResult      |
-| 9   | Publish movie           | POST   | `/api/v1/admin/movies/{id}/publish`                                                                                  | Admin | -                                                                                                                                                                                                                                                                                                                                                     | MovieResult            |
+| 3   | Get movie detail        | GET    | `/api/v1/admin/movies/{slug}`                                                                                        | Admin | -                                                                                                                                                                                                                                                                                                                                                               | MovieDetailResult      |
+| 4   | Get all movies          | GET    | `/api/v1/admin/movies?search=&type=&status=&genreId=&year=&country=&ageRating=&quality=&audioTrack=&page=1&limit=10` | Admin | search, type, status, genreId, year, country, ageRating, quality, audioTrack, page, limit                                                                                                                                                                                                                                                                       | MovieList + pagination |
+| 5   | Delete movie            | DELETE | `/api/v1/admin/movies/{id}`                                                                                          | Admin | -                                                                                                                                                                                                                                                                                                                                                               | void                   |
+| 6   | Restore movie           | PATCH  | `/api/v1/admin/movies/{id}/restore`                                                                                  | Admin | -                                                                                                                                                                                                                                                                                                                                                               | MovieResult            |
+| 7   | Upload poster preview   | POST   | `/api/v1/admin/movies/posters`                                                                                       | Admin | file (multipart)                                                                                                                                                                                                                                                                                                                                                | MediaUploadResult      |
+| 8   | Upload backdrop preview | POST   | `/api/v1/admin/movies/backdrops`                                                                                     | Admin | file (multipart)                                                                                                                                                                                                                                                                                                                                                | MediaUploadResult      |
+| 9   | Publish movie           | POST   | `/api/v1/admin/movies/{id}/publish`                                                                                  | Admin | -                                                                                                                                                                                                                                                                                                                                                               | MovieResult            |
+| 10  | Movie statistics        | GET    | `/api/v1/admin/movies/statistics`                                                                                    | Admin | -                                                                                                                                                                                                                                                                                                                                                               | AdminMovieStatisticsResult |
 
 > Admin GET detail dùng slug (hỗ trợ fallback UUID).
+
+`AdminMovieStatisticsResult` tính trên toàn bộ phim chưa xóa mềm, không phụ thuộc phân trang hoặc bộ lọc danh sách. `publishedMovies` là phim `READY` và `PUBLIC`; `processingOrFailedMovies` gồm `PROCESSING` hoặc `FAILED`; `totalViews` là tổng `movie.view_count` của toàn kho phim.
+
+```json
+{
+  "totalMovies": 320,
+  "publishedMovies": 245,
+  "processingOrFailedMovies": 8,
+  "totalViews": 182460
+}
+```
 
 **MovieResult DTO:**
 
@@ -911,14 +934,14 @@ Report list dùng `PageResult<ReportResult>`. Statistics trả số liệu tổn
 
 ### CRUD
 
-| STT | Chức năng                | Method | Path                                                   | Auth  | Request                                                                  | Response                    |
-| --- | ------------------------ | ------ | ------------------------------------------------------ | ----- | ------------------------------------------------------------------------ | --------------------------- |
+| STT | Chức năng                | Method | Path                                                   | Auth  | Request                                                                            | Response                    |
+| --- | ------------------------ | ------ | ------------------------------------------------------ | ----- | ---------------------------------------------------------------------------------- | --------------------------- |
 | 1   | Create episode           | POST   | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | episodeNumber, title?, description?, duration? (seconds), airDate?, thumbnailUrl?  | EpisodeResult               |
 | 2   | Update episode           | PATCH  | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | episodeNumber?, title?, description?, duration? (seconds), airDate?, thumbnailUrl? | EpisodeResult               |
-| 3   | List episodes            | GET    | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | `page`, `limit`, `search`, `sortBy`, `sortDir`                           | PageResult\<EpisodeResult\> |
-| 4   | Delete episode           | DELETE | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | -                                                                        | void                        |
-| 5   | Upload thumbnail preview | POST   | `/api/v1/admin/movies/{movieId}/episodes/thumbnails`   | Admin | file (multipart)                                                         | MediaUploadResult           |
-| 5.1 | Publish episode          | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/publish` | Admin | -                                                                        | EpisodeResult               |
+| 3   | List episodes            | GET    | `/api/v1/admin/movies/{movieId}/episodes`              | Admin | `page`, `limit`, `search`, `sortBy`, `sortDir`                                     | PageResult\<EpisodeResult\> |
+| 4   | Delete episode           | DELETE | `/api/v1/admin/movies/{movieId}/episodes/{id}`         | Admin | -                                                                                  | void                        |
+| 5   | Upload thumbnail preview | POST   | `/api/v1/admin/movies/{movieId}/episodes/thumbnails`   | Admin | file (multipart)                                                                   | MediaUploadResult           |
+| 5.1 | Publish episode          | POST   | `/api/v1/admin/movies/{movieId}/episodes/{id}/publish` | Admin | -                                                                                  | EpisodeResult               |
 
 ### Episode Video Upload
 
@@ -1250,6 +1273,8 @@ Base path: `/api/v1/admin/payments` (Yêu cầu quyền: `ADMIN`)
 | 4   | Admin hủy đơn treo (PENDING) | POST   | `/api/v1/admin/payments/{id}/cancel` | Admin | AdminCancelPaymentRequest                 | PaymentOrderResult               |
 | 5   | Báo cáo thống kê doanh thu   | GET    | `/api/v1/admin/payments/statistics`  | Admin | Query params: `fromDate`, `toDate` (Date) | AdminPaymentStatisticsResult     |
 
+Không truyền ngày thì thống kê từ đầu dữ liệu đến thời điểm hiện tại; nếu truyền `fromDate`/`toDate` thì áp dụng khoảng ngày đó. Thống kê tổng hợp trên toàn bộ đơn trong kỳ, không phụ thuộc trang danh sách. `grossRevenue` cộng giá trị gốc của đơn đã thanh toán thành công, bao gồm đơn hiện ở trạng thái `REFUNDED`; `paidOrders` đếm các đơn đó. `completedOrders` chỉ đếm đơn hiện còn `COMPLETED`, còn `refundedOrders` đếm đơn hiện `REFUNDED`. `netRevenue = grossRevenue - totalRefunded`.
+
 **Request/Response DTO (Admin):**
 
 ```json
@@ -1330,19 +1355,13 @@ Base path: `/api/v1/admin/payments` (Yêu cầu quyền: `ADMIN`)
       "totalRefunded": 200000,
       "netRevenue": 14800000,
       "totalOrders": 120,
+      "paidOrders": 108,
       "completedOrders": 105,
       "pendingOrders": 5,
       "cancelledOrders": 8,
       "failedOrders": 2,
       "refundedOrders": 3,
-      "successRate": 87.5,
-      "revenueByPlan": [
-        {
-          "planId": "plan_01",
-          "planName": "Gói VIP 1 Tháng",
-          "revenue": 7425000
-        }
-      ]
+      "successRate": 87.5
     }
   }
 }
@@ -1354,12 +1373,13 @@ Base path: `/api/v1/admin/payments` (Yêu cầu quyền: `ADMIN`)
 
 Base path: `/api/v1/admin/refunds` (Yêu cầu quyền: `ADMIN`)
 
-| STT | Chức năng                          | Method | Path                                 | Auth  | Request                                 | Response                          |
-| --- | ---------------------------------- | ------ | ------------------------------------ | ----- | --------------------------------------- | --------------------------------- |
-| 1   | Danh sách phiếu hoàn tiền          | GET    | `/api/v1/admin/refunds`              | Admin | `@ModelAttribute RequestAdminRefundDto` | PageResult\<PaymentRefundResult\> |
-| 2   | Tạo phiếu yêu cầu hoàn tiền        | POST   | `/api/v1/admin/refunds/request`      | Admin | CreateRefundRequest                     | PaymentRefundResult (201)         |
-| 3   | Xác nhận đã chuyển khoản hoàn tiền | POST   | `/api/v1/admin/refunds/{id}/process` | Admin | ProcessRefundRequest                    | PaymentRefundResult (200)         |
-| 4   | Hủy / Từ chối phiếu hoàn tiền      | POST   | `/api/v1/admin/refunds/{id}/cancel`  | Admin | AdminCancelRefundRequest                | PaymentRefundResult (200)         |
+| STT | Chức năng                           | Method | Path                                 | Auth  | Request                                 | Response                          |
+| --- | ----------------------------------- | ------ | ------------------------------------ | ----- | --------------------------------------- | --------------------------------- |
+| 1   | Danh sách phiếu hoàn tiền           | GET    | `/api/v1/admin/refunds`              | Admin | `@ModelAttribute RequestAdminRefundDto` | PageResult\<PaymentRefundResult\> |
+| 2   | Xem chi tiết và thông tin ngân hàng | GET    | `/api/v1/admin/refunds/{id}`         | Admin | Không                                   | PaymentRefundResult (200)         |
+| 3   | Xác nhận đã chuyển khoản hoàn tiền  | POST   | `/api/v1/admin/refunds/{id}/process` | Admin | ProcessRefundRequest                    | PaymentRefundResult (200)         |
+| 4   | Từ chối phiếu hoàn tiền             | POST   | `/api/v1/admin/refunds/{id}/reject`  | Admin | RejectRefundRequest                     | PaymentRefundResult (200)         |
+| 5   | Thống kê yêu cầu hoàn tiền          | GET    | `/api/v1/admin/refunds/statistics`   | Admin | `fromDate`, `toDate` (nullable)         | AdminRefundStatisticsResult       |
 
 **Request/Response DTO (Refund):**
 
@@ -1371,19 +1391,12 @@ Base path: `/api/v1/admin/refunds` (Yêu cầu quyền: `ADMIN`)
       "limit": 10,
       "sortBy": "createdAt",
       "sortDir": "desc",
-      "search": "mã đơn, mã giao dịch hoàn, lý do...",
-      "status": "REQUESTED | PROCESSING | COMPLETED | CANCELLED | REJECTED (nullable)",
+      "search": "mã phiếu, mã đơn/giao dịch, tên khách hàng (nullable)",
+      "status": "REQUESTED | COMPLETED | REJECTED (nullable)",
       "paymentOrderId": "uuid (nullable)",
       "userId": "uuid (nullable)",
       "fromDate": "2026-11-01 (nullable, YYYY-MM-DD)",
       "toDate": "2026-11-30 (nullable, YYYY-MM-DD)"
-    }
-  },
-  "createRefund": {
-    "request": {
-      "paymentOrderId": "uuid (bắt buộc, chỉ hoàn cho đơn COMPLETED hoặc REFUNDED)",
-      "amount": 99000,
-      "reason": "Khách hàng khiếu nại chuyển thừa tiền / yêu cầu hủy gói"
     }
   },
   "processRefund": {
@@ -1392,18 +1405,13 @@ Base path: `/api/v1/admin/refunds` (Yêu cầu quyền: `ADMIN`)
       "adminNote": "Đã chuyển tiền vào STK 1903... Techcombank của khách"
     }
   },
-  "cancelRefund": {
-    "request": {
-      "adminNote": "Khách rút yêu cầu hoặc không đủ điều kiện chính sách"
-    }
-  },
   "paymentRefund": {
     "response": {
       "id": "uuid",
       "paymentOrderId": "uuid",
       "userId": "uuid",
       "amount": 99000,
-      "status": "REQUESTED | PROCESSING | COMPLETED | CANCELLED | REJECTED",
+      "status": "REQUESTED | COMPLETED | REJECTED",
       "reason": "string",
       "adminNote": "string (nullable)",
       "refundTransactionCode": "string (nullable)",
@@ -1416,10 +1424,22 @@ Base path: `/api/v1/admin/refunds` (Yêu cầu quyền: `ADMIN`)
 }
 ```
 
+`GET /api/v1/admin/refunds/statistics` trả tổng số yêu cầu, tổng số tiền đã hoàn thành công, số yêu cầu hoàn tất, đang chờ và bị từ chối. Không truyền ngày thì thống kê toàn hệ thống; nếu truyền `fromDate`/`toDate`, lọc theo thời điểm gửi yêu cầu.
+
+```json
+{
+  "totalRequests": 12,
+  "totalRefundedAmount": 990000,
+  "completedRequests": 8,
+  "pendingRequests": 2,
+  "rejectedRequests": 2
+}
+```
+
 > **Hành vi nghiệp vụ khi hoàn tiền:**
 >
 > - Khi gọi `/process`: Hệ thống chuyển trạng thái phiếu sang `COMPLETED`, cập nhật đơn hàng thành `REFUNDED` (cộng dồn `refund_amount`, cập nhật `refunded_at` nhưng **giữ nguyên `completed_at`** để lưu bằng chứng đối soát). Đồng thời tự động trừ lùi thời hạn VIP Membership hoặc tắt kích hoạt nếu hoàn đủ gói, và gửi thông báo hệ thống đến người dùng.
-> - Khi gọi `/cancel`: Hệ thống hủy phiếu hoàn tiền (`CANCELLED`), giữ nguyên trạng thái đơn hàng và quyền lợi VIP của khách.
+> - Khi gọi `/reject`: Hệ thống chuyển phiếu sang `REJECTED`, lưu ghi chú Admin, giữ nguyên trạng thái đơn hàng và quyền lợi VIP của khách.
 
 ---
 
@@ -1597,24 +1617,21 @@ Danh sách admin nhận một DTO query duy nhất gồm `page`, `limit`, `searc
 
 ---
 
-## STATISTICS MODULE
+---
 
-| Chức năng          | Method | Path                       | Auth  | Query                                 | Response           |
-| ------------------ | ------ | -------------------------- | ----- | ------------------------------------- | ------------------ |
-| Tổng quan thống kê | GET    | `/api/v1/admin/statistics` | Admin | `fromDate?`, `toDate?` (`YYYY-MM-DD`) | `StatisticsResult` |
+## Hoàn tiền toàn phần
 
-```json
-{
-  "users": 0,
-  "movies": 0,
-  "episodes": 0,
-  "pendingReports": 0,
-  "qualifiedViews": 0,
-  "netRevenue": 0.0
-}
-```
+| Chức năng                                  | Method | Path                                     | Auth  | Request                                                          | Response                                                                                    |
+| ------------------------------------------ | ------ | ---------------------------------------- | ----- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Gửi yêu cầu hoàn toàn phần                 | POST   | `/api/v1/me/refunds`                     | USER  | `{paymentOrderId, bankName, accountName, accountNumber, reason}` | `PaymentRefundResult`                                                                       |
+| Yêu cầu hoàn của tôi                       | GET    | `/api/v1/me/refunds`                     | USER  | `page`, `limit`                                                  | Danh sách phân trang `PaymentRefundResult`                                                  |
+| Chi tiết yêu cầu của tôi                   | GET    | `/api/v1/me/refunds/{id}`                | USER  | Không                                                            | `PaymentRefundResult`                                                                       |
+| Chi tiết yêu cầu cho Admin                 | GET    | `/api/v1/admin/refunds/{id}`             | ADMIN | Không                                                            | `PaymentRefundResult`, gồm thông tin ngân hàng                                              |
+| Admin từ chối yêu cầu                      | POST   | `/api/v1/admin/refunds/{id}/reject`      | ADMIN | `{adminNote}`                                                    | `PaymentRefundResult`, trạng thái `REJECTED`                                                |
 
-`qualifiedViews` áp dụng khoảng ngày; số users/movies/episodes và pendingReports là số liệu hiện tại.
+`PaymentRefundResult` bổ sung `planName`, `bankName`, `accountName`, `accountNumber`. Số tiền luôn lấy từ `payment_order.price`; Client không được gửi số tiền. Yêu cầu chỉ được tạo đến đúng mốc `payment_order.completed_at + 24 giờ`; sau mốc đó Backend trả `refund_window_expired`. Đơn không hợp lệ trả `payment_order_not_refundable`; đơn đã có yêu cầu trả `refund_already_requested`. Backend kiểm tra chủ đơn và chống yêu cầu trùng. Admin xác nhận `process` sau khi chuyển khoản ngoài hệ thống, nhập `refundTransactionCode`; `reject` cần ghi chú.
+
+Endpoint Admin cũ `POST /api/v1/admin/refunds/request` được gỡ bỏ: yêu cầu hoàn tiền do chủ đơn tạo qua `/api/v1/me/refunds`; Admin chỉ xử lý hoặc từ chối. CMS cần chuyển thao tác tạo phiếu cũ sang hàng đợi yêu cầu người dùng.
 
 ---
 
@@ -1739,23 +1756,23 @@ Authorization: Bearer <accessToken>
 
 Ghi cập nhật mới dưới đây (thứ tự mới nhất → cũ nhất)
 
-### 2026-12-26 - v5.1 - Đổi tên API thống kê tổng quan
+### 2027-01-01 - Refund statuses, search và statistics
 
-- Đổi `GET /api/v1/admin/dashboard` thành `GET /api/v1/admin/statistics`.
-- Đổi response DTO từ `AdminDashboardResult` thành `StatisticsResult`.
+- RefundStatus hiện chỉ gồm `REQUESTED`, `COMPLETED`, `REJECTED`; bỏ endpoint Admin `/cancel`.
+- Tìm kiếm refund theo mã phiếu, mã đơn/giao dịch, tên khách hàng và các trường hỗ trợ hiện có.
+- Thêm `GET /api/v1/admin/refunds/statistics` với tổng yêu cầu, tiền hoàn thành công, hoàn tất, chờ xử lý, từ chối.
 
 ### 2026-12-24 - v5.0 - Đồng bộ endpoint và kiểu response với controller hiện tại
 
 - Xóa endpoint không tồn tại `GET /api/v1/admin/auth/me`; profile admin dùng `/api/v1/admin/account/me`.
 - Đổi các danh sách đang ghi `List` hoặc `GenreList` sang `PageResult` theo controller thực tế: genre, membership plan, public episode, favorite, watch history, payment my-orders, notification và session.
 - Bổ sung đầy đủ 5 endpoint profile admin trong ACCOUNT module.
-- Sửa ví dụ doanh thu theo `PlanRevenueItem` hiện tại: `planId`, `planName`, `revenue`, `orderCount`.
-- Bổ sung API Flow từ Account/Session đến Movie/Episode, Favorite/History, Membership/Payment, Refund, Notification, Comment/Rating và Report/Statistics.
+- Chuẩn hóa ví dụ response thống kê thanh toán theo DTO hiện tại.
+- Bổ sung API Flow từ Account/Session đến Movie/Episode, Favorite/History, Membership/Payment, Refund, Notification, Comment/Rating và Report.
 
 ### 2026-12-24 - v4.9 - Đồng bộ lại hợp đồng với controller hiện tại
 
 - Report đã triển khai: bỏ trạng thái “chưa implement”; request/response dùng `CreateReportRequest`, `ResolveReportRequest`, `ReportResult` và `PageResult<ReportResult>` đúng với controller.
-- Thêm hợp đồng thống kê admin `GET /api/v1/admin/statistics` với query `fromDate`, `toDate` và sáu trường kết quả hiện tại.
 - Cập nhật quản lý phiên cho cả user và admin. Danh sách có phân trang; DTO hiện tại dùng `sessionId`, `userAgent`, `ipAddress`, `admin`, `current`, `lastUsedAt`, `createdAt`, `expiresAt`.
 - Sửa phần hướng dẫn đổi mật khẩu theo ngưỡng user/admin đang áp dụng.
 
@@ -1763,8 +1780,6 @@ Ghi cập nhật mới dưới đây (thứ tự mới nhất → cũ nhất)
 
 - Report gồm `POST /api/v1/reports`, `GET /api/v1/reports/me`, `GET /api/v1/admin/reports`, `PATCH /api/v1/admin/reports/{id}/resolve`.
 - Playback `POST /api/v1/movies/{slug}/play` và play episode trả thêm `playbackSessionId` khi media có duration được xác nhận. Gửi `playbackSessionId` trong `POST /api/v1/me/watch-history/progress`; request cũ thiếu ID vẫn cập nhật lịch sử nhưng không cộng view. Một session chỉ cộng một lượt sau ngưỡng xem hợp lệ; với series, mỗi tập hợp lệ cộng một lượt vào tập và series.
-- `GET /api/v1/admin/statistics?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` trả `users`, `movies`, `episodes`, `pendingReports`, `qualifiedViews`, `netRevenue`. `qualifiedViews` đếm lượt xem phim/phim bộ unique theo user trong khoảng ngày; với phim bộ, một user được tính một lượt tổng khi đạt ngưỡng ở bất kỳ tập nào. Tổng lượt xem từng tập được lưu riêng trên tập; các tổng nội dung là số hiện tại.
-- Trường `users` của `GET /api/v1/admin/statistics` chỉ đếm tài khoản role `USER`, không tính tài khoản `ADMIN`.
 - PayOS: webhook xác thực lỗi phải trả HTTP lỗi để PayOS có thể retry. API `POST /api/v1/payments/{transactionCode}/sync` hỏi PayOS và quyết toán đơn còn `PENDING`; đối soát nền cũng xác minh PayOS trước khi hủy link quá hạn. Frontend phát sự kiện refresh profile khi trạng thái đơn thành `COMPLETED`.
 - Membership hết hạn được chuyển inactive theo job `MEMBERSHIP_EXPIRY_CRON`; playback vẫn kiểm tra hạn trực tiếp. `PATCH /api/v1/admin/users/{id}/ban` giữ body `{ "banned": true|false }` và phát email thông báo sau khi cập nhật thành công.
 - `GET /api/v1/movies/featured?trendingLimit=10` vẫn cung cấp danh sách trending/top 10 cho client.

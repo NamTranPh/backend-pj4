@@ -20,6 +20,7 @@ import com.example.backend_pj4.domain.repository.EpisodeRepository;
 @Service
 @RequiredArgsConstructor
 public class TrackPlaybackService {
+    private static final int UNKNOWN_DURATION_SECONDS = Integer.MAX_VALUE;
     private final PlaybackSessionRepository sessions;
     private final PlaybackViewRepository views;
     private final MovieRepository movies;
@@ -30,10 +31,10 @@ public class TrackPlaybackService {
 
     @Transactional
     public String start(String userId, String movieId, String episodeId, Integer duration, Integer resume) {
-        // Legacy media without probed duration can still play, but cannot produce a qualified view.
-        if (duration == null || duration < 1) return null;
+        // Older media may not have a probed duration; use progress metadata from the player then.
+        int sessionDuration = duration == null || duration < 1 ? UNKNOWN_DURATION_SECONDS : duration;
         var session = PlaybackSession.start(UUID.randomUUID().toString(), userId, movieId, episodeId,
-                duration, Math.max(0, Math.min(resume == null ? 0 : resume, duration)), clock.instant());
+                sessionDuration, Math.max(0, Math.min(resume == null ? 0 : resume, sessionDuration)), clock.instant());
         return sessions.save(session).getId();
     }
 
@@ -56,16 +57,20 @@ public class TrackPlaybackService {
             premium |= Boolean.TRUE.equals(episode.getIsPremium());
         }
         access.check(command.userId(), premium, false);
-        if (session.advance(command.positionSeconds(), clock.instant(), policy.thresholdSeconds())) {
+        int threshold = session.getDurationSeconds() == UNKNOWN_DURATION_SECONDS
+                ? Math.min(policy.thresholdSeconds(), command.durationSeconds())
+                : policy.thresholdSeconds();
+        if (session.advance(command.positionSeconds(), clock.instant(), threshold)) {
             var viewedAt = session.getCountedAt();
-            if (views.recordMovieView(session.getUserId(), session.getMovieId(), viewedAt)
-                    && movies.incrementViewCount(session.getMovieId()) != 1) {
+            views.recordMovieView(session.getUserId(), session.getMovieId(), viewedAt);
+            if (movies.incrementViewCount(session.getMovieId()) != 1) {
                 throw new CustomException(ErrorCode.MOVIE_NOT_FOUND);
             }
-            if (session.getEpisodeId() != null
-                    && views.recordEpisodeView(session.getUserId(), session.getEpisodeId(), viewedAt)
-                    && episodes.incrementViewCount(session.getEpisodeId()) != 1) {
-                throw new CustomException(ErrorCode.EPISODE_NOT_FOUND);
+            if (session.getEpisodeId() != null) {
+                views.recordEpisodeView(session.getUserId(), session.getEpisodeId(), viewedAt);
+                if (episodes.incrementViewCount(session.getEpisodeId()) != 1) {
+                    throw new CustomException(ErrorCode.EPISODE_NOT_FOUND);
+                }
             }
         }
         sessions.save(session);

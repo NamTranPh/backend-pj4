@@ -25,11 +25,13 @@ import com.example.backend_pj4.application.dto.media.MediaUploadResult;
 import com.example.backend_pj4.application.dto.movie.AdminPreviewResult;
 import com.example.backend_pj4.application.dto.movie.MovieDetailResult;
 import com.example.backend_pj4.application.dto.movie.MovieResult;
+import com.example.backend_pj4.application.dto.movie.AdminMovieStatisticsResult;
 import com.example.backend_pj4.application.port.in.movie.CreateMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.DeleteMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetAdminPreviewUseCase;
 import com.example.backend_pj4.application.port.in.movie.GetMovieByIdUseCase;
 import com.example.backend_pj4.application.port.in.movie.ListMoviesQuery;
+import com.example.backend_pj4.application.port.in.movie.GetAdminMovieStatisticsQuery;
 import com.example.backend_pj4.application.port.in.movie.PublishMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.RestoreMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.UpdateMovieUseCase;
@@ -64,6 +66,7 @@ public class AdminMovieController {
         private final UploadMoviePreviewImageUseCase uploadMoviePreviewImageUseCase;
         private final PublishMovieUseCase publishMovieUseCase;
         private final GetAdminPreviewUseCase getAdminPreviewUseCase;
+        private final GetAdminMovieStatisticsQuery getAdminMovieStatisticsQuery;
 
         public AdminMovieController(
                         CreateMovieUseCase createMovieUseCase,
@@ -74,7 +77,8 @@ public class AdminMovieController {
                         RestoreMovieUseCase restoreMovieUseCase,
                         UploadMoviePreviewImageUseCase uploadMoviePreviewImageUseCase,
                         PublishMovieUseCase publishMovieUseCase,
-                        GetAdminPreviewUseCase getAdminPreviewUseCase) {
+                        GetAdminPreviewUseCase getAdminPreviewUseCase,
+                        GetAdminMovieStatisticsQuery getAdminMovieStatisticsQuery) {
                 this.createMovieUseCase = createMovieUseCase;
                 this.updateMovieUseCase = updateMovieUseCase;
                 this.getMovieByIdUseCase = getMovieByIdUseCase;
@@ -84,6 +88,7 @@ public class AdminMovieController {
                 this.uploadMoviePreviewImageUseCase = uploadMoviePreviewImageUseCase;
                 this.publishMovieUseCase = publishMovieUseCase;
                 this.getAdminPreviewUseCase = getAdminPreviewUseCase;
+                this.getAdminMovieStatisticsQuery = getAdminMovieStatisticsQuery;
         }
 
         @Operation(summary = "Upload ảnh Poster cho phim. Quyền truy cập: ADMIN.")
@@ -181,6 +186,12 @@ public class AdminMovieController {
                         @PathVariable String id,
                         @AuthResultUser UserDetails userDetails) {
                 return ResponseEntity.ok(getAdminPreviewUseCase.previewMovie(id, userDetails.getUsername()));
+        }
+
+        @Operation(summary = "Lấy thống kê tổng quan phim, không tính phim đã xóa mềm. Quyền truy cập: ADMIN.")
+        @GetMapping("/statistics")
+        public ResponseEntity<AdminMovieStatisticsResult> getStatistics() {
+                return ResponseEntity.ok(getAdminMovieStatisticsQuery.execute());
         }
 
         @Operation(summary = "Lấy danh sách tất cả phim (bao gồm nháp/ẩn) cho quản trị viên. Quyền truy cập: ADMIN.")

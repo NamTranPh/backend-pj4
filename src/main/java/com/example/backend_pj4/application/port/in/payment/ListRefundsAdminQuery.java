@@ -12,4 +12,5 @@ public interface ListRefundsAdminQuery {
     String DEFAULT_SORT = "createdAt";
 
     PageResult<PaymentRefundResult> execute(PaymentRefundFilter filter, PageQuery query);
+    PaymentRefundResult getById(String refundId);
 }

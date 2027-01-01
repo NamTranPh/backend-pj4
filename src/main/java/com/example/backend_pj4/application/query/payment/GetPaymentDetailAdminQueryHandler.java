@@ -18,6 +18,7 @@ import com.example.backend_pj4.domain.repository.MembershipPlanRepository;
 import com.example.backend_pj4.domain.repository.PaymentOrderRepository;
 import com.example.backend_pj4.domain.repository.PaymentRefundRepository;
 import com.example.backend_pj4.domain.repository.UserRepository;
+import com.example.backend_pj4.application.service.StorageUrlResolver;
 
 @Service
 public class GetPaymentDetailAdminQueryHandler implements GetPaymentDetailAdminQuery {
@@ -26,17 +27,20 @@ public class GetPaymentDetailAdminQueryHandler implements GetPaymentDetailAdminQ
     private final UserRepository userRepository;
     private final MembershipPlanRepository membershipPlanRepository;
     private final PaymentRefundRepository paymentRefundRepository;
+    private final StorageUrlResolver storageUrlResolver;
 
     public GetPaymentDetailAdminQueryHandler(
             PaymentOrderRepository paymentOrderRepository,
             UserRepository userRepository,
             MembershipPlanRepository membershipPlanRepository,
-            PaymentRefundRepository paymentRefundRepository
+            PaymentRefundRepository paymentRefundRepository,
+            StorageUrlResolver storageUrlResolver
     ) {
         this.paymentOrderRepository = paymentOrderRepository;
         this.userRepository = userRepository;
         this.membershipPlanRepository = membershipPlanRepository;
         this.paymentRefundRepository = paymentRefundRepository;
+        this.storageUrlResolver = storageUrlResolver;
     }
 
     @Override
@@ -53,7 +57,7 @@ public class GetPaymentDetailAdminQueryHandler implements GetPaymentDetailAdminQ
                         user.getId(),
                         user.getEmail(),
                         user.getName(),
-                        user.getProfileUrl()
+                        storageUrlResolver.resolveAvatar(user.getProfileUrl())
                 );
             }
         }
@@ -73,7 +77,8 @@ public class GetPaymentDetailAdminQueryHandler implements GetPaymentDetailAdminQ
 
         List<PaymentRefundResult> refundHistory = paymentRefundRepository.findByPaymentOrderId(order.getId())
                 .stream()
-                .map(PaymentRefundResultMapper::toResult)
+                .map(refund -> PaymentRefundResultMapper.toResult(refund,
+                        storageUrlResolver.resolveAvatar(refund.getUserAvatarUrl())))
                 .toList();
 
         return new AdminPaymentDetailResult(

@@ -9,10 +9,12 @@ import com.example.backend_pj4.common.pagination.PageQuery;
 import com.example.backend_pj4.common.pagination.PageResult;
 import com.example.backend_pj4.common.constants.enums.MovieType;
 import com.example.backend_pj4.domain.model.Movie;
+import com.example.backend_pj4.domain.model.MovieStatisticsSnapshot;
 import com.example.backend_pj4.domain.repository.filter.MovieFilter;
 
 public interface MovieRepository {
     int incrementViewCount(String id);
+    MovieStatisticsSnapshot getAdminStatistics();
     Movie save(Movie movie);
     PageResult<Movie> find(MovieFilter filter, PageQuery query);
     Optional<Movie> findById(String id);
