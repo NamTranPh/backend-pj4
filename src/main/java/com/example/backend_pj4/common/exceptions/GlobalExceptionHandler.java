@@ -112,15 +112,15 @@ public class GlobalExceptionHandler {
         return false;
     }
 
-    // 🔹 RuntimeException (Các ngoại lệ runtime nghiệp vụ phát sinh)
+    // Lỗi runtime không xác định là lỗi hệ thống; chỉ ghi chi tiết vào log.
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ApiResponseDto<Void>> handleRuntimeException(RuntimeException ex) {
         log.error("Runtime exception:", ex);
         ApiResponseDto<Void> body = ApiResponseDto.error(
-                ErrorCode.BAD_REQUEST.name().toLowerCase(),
-                ex.getMessage() != null ? ex.getMessage() : ErrorCode.BAD_REQUEST.getMessage()
+                ErrorCode.INTERNAL_SERVER_ERROR.name().toLowerCase(),
+                ErrorCode.INTERNAL_SERVER_ERROR.getMessage()
         );
-        return ResponseEntity.status(ErrorCode.BAD_REQUEST.getStatus()).body(body);
+        return ResponseEntity.status(ErrorCode.INTERNAL_SERVER_ERROR.getStatus()).body(body);
     }
 
     // 🔹 Exception (Ngoại lệ hệ thống không xác định)

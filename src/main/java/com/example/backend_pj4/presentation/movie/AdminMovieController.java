@@ -36,6 +36,8 @@ import com.example.backend_pj4.application.port.in.movie.PublishMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.RestoreMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.UpdateMovieUseCase;
 import com.example.backend_pj4.application.port.in.movie.UploadMoviePreviewImageUseCase;
+import com.example.backend_pj4.application.port.in.movie.UploadMovieTrailerUseCase;
+import com.example.backend_pj4.application.port.in.movie.RemoveMovieTrailerUseCase;
 import com.example.backend_pj4.common.annotation.AuthRequired;
 import com.example.backend_pj4.common.annotation.AuthResultUser;
 import com.example.backend_pj4.common.constants.ErrorCode;
@@ -64,6 +66,8 @@ public class AdminMovieController {
         private final DeleteMovieUseCase deleteMovieUseCase;
         private final RestoreMovieUseCase restoreMovieUseCase;
         private final UploadMoviePreviewImageUseCase uploadMoviePreviewImageUseCase;
+        private final UploadMovieTrailerUseCase uploadMovieTrailerUseCase;
+        private final RemoveMovieTrailerUseCase removeMovieTrailerUseCase;
         private final PublishMovieUseCase publishMovieUseCase;
         private final GetAdminPreviewUseCase getAdminPreviewUseCase;
         private final GetAdminMovieStatisticsQuery getAdminMovieStatisticsQuery;
@@ -76,6 +80,8 @@ public class AdminMovieController {
                         DeleteMovieUseCase deleteMovieUseCase,
                         RestoreMovieUseCase restoreMovieUseCase,
                         UploadMoviePreviewImageUseCase uploadMoviePreviewImageUseCase,
+                        UploadMovieTrailerUseCase uploadMovieTrailerUseCase,
+                        RemoveMovieTrailerUseCase removeMovieTrailerUseCase,
                         PublishMovieUseCase publishMovieUseCase,
                         GetAdminPreviewUseCase getAdminPreviewUseCase,
                         GetAdminMovieStatisticsQuery getAdminMovieStatisticsQuery) {
@@ -86,6 +92,8 @@ public class AdminMovieController {
                 this.deleteMovieUseCase = deleteMovieUseCase;
                 this.restoreMovieUseCase = restoreMovieUseCase;
                 this.uploadMoviePreviewImageUseCase = uploadMoviePreviewImageUseCase;
+                this.uploadMovieTrailerUseCase = uploadMovieTrailerUseCase;
+                this.removeMovieTrailerUseCase = removeMovieTrailerUseCase;
                 this.publishMovieUseCase = publishMovieUseCase;
                 this.getAdminPreviewUseCase = getAdminPreviewUseCase;
                 this.getAdminMovieStatisticsQuery = getAdminMovieStatisticsQuery;
@@ -123,6 +131,21 @@ public class AdminMovieController {
                 return ResponseEntity.ok(result);
         }
 
+        @Operation(summary = "Tải trailer MP4/WebM (tối đa 200 MiB) cho phim. Quyền truy cập: ADMIN.")
+        @PostMapping(value = "/{id}/trailer", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        public ResponseEntity<MovieResult> uploadTrailer(@PathVariable String id,
+                        @RequestParam("file") MultipartFile file) throws IOException {
+                if (file == null || file.isEmpty()) throw new CustomException(ErrorCode.BAD_REQUEST);
+                return ResponseEntity.ok(uploadMovieTrailerUseCase.execute(id, file.getOriginalFilename(),
+                                file.getInputStream(), file.getSize(), file.getContentType()));
+        }
+
+        @Operation(summary = "Gỡ trailer của phim. Quyền truy cập: ADMIN.")
+        @DeleteMapping("/{id}/trailer")
+        public ResponseEntity<MovieResult> removeTrailer(@PathVariable String id) {
+                return ResponseEntity.ok(removeMovieTrailerUseCase.execute(id));
+        }
+
         @Operation(summary = "Tạo phim mới. Quyền truy cập: ADMIN.")
         @PostMapping
         public ResponseEntity<MovieResult> create(
@@ -141,7 +164,7 @@ public class AdminMovieController {
                                 request.title(), request.originalTitle(), request.description(),
                                 request.releaseYear(), request.duration(), request.director(),
                                 movieActors, request.country(), request.language(),
-                                request.trailerUrl(), request.posterUrl(), request.backdropUrl(),
+                                null, request.posterUrl(), request.backdropUrl(),
                                 request.movieType(), request.totalEpisodes(),
                                 request.ageRating(), request.videoQualities(), request.audioTracks(),
                                 request.genreIds(), userDetails.getUsername()));
@@ -166,7 +189,7 @@ public class AdminMovieController {
                                 id, request.title(), request.originalTitle(), request.description(),
                                 request.releaseYear(), request.duration(), request.director(),
                                 movieActors, request.country(), request.language(),
-                                request.trailerUrl(), request.posterUrl(), request.backdropUrl(),
+                                null, request.posterUrl(), request.backdropUrl(),
                                 request.movieType(), request.totalEpisodes(),
                                 request.ageRating(), request.videoQualities(), request.audioTracks(),
                                 request.isFeatured(), request.isPremium(), request.status(),
